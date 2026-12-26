@@ -18,12 +18,11 @@ Answer a few questions in DeepSeek Harness and let AI add the details you confir
 
 > Design an interactive web prototype for an expense tracker’s home screen. Let me quickly record an expense and search transactions. Store data locally only.
 
-Questions and wording vary with your draft, recent conversation and model. These Chinese screenshots show **an earlier version**. The final button labeled 完成 (Finish) is now **Update draft**.
+Questions and wording vary with your draft, recent conversation and model.
 
-<p>
-  <img src="docs/images/choices.png" alt="Quick entry and transaction search selected with a note about local storage" width="300">
-  <img src="docs/images/finish.png" alt="Earlier version showing the interactive web prototype option and Finish button" width="300">
-</p>
+[Book club demo in Chinese](https://github.com/ChosenEcho/try-together/blob/main/document/showcase/README.md#一起说清) · [Download the 21-second demo](https://raw.githubusercontent.com/ChosenEcho/try-together/main/document/showcase/clarify.mp4)　Sample content with scripted replies.
+
+[![Choosing activities and adding instructions](https://raw.githubusercontent.com/ChosenEcho/try-together/main/document/showcase/clarify-note.png)](https://github.com/ChosenEcho/try-together/blob/main/document/showcase/README.md#一起说清)
 
 <a id="installation-and-upgrades"></a>
 

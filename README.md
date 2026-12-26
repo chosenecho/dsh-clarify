@@ -16,12 +16,11 @@
 
 > 请为记账应用设计一个可交互的首页网页原型，支持快速记账和搜索账单，数据只保存在本地。
 
-题目和结果会随草稿、近期对话和模型变化。下图来自**旧版**，末题的「完成」现为「更新草稿」。
+题目和结果会随草稿、近期对话和模型变化。
 
-<p>
-  <img src="docs/images/choices.png" alt="多选快速记一笔和搜索账单，并补充本地存储要求" width="300">
-  <img src="docs/images/finish.png" alt="旧版末题选择可交互的网页原型，按钮显示完成" width="300">
-</p>
+[周末读书会实机示例](https://github.com/ChosenEcho/try-together/blob/main/document/showcase/README.md#一起说清) · [下载 21 秒演示](https://raw.githubusercontent.com/ChosenEcho/try-together/main/document/showcase/clarify.mp4)　示例使用脚本模型。
+
+[![一起说清 · 勾选活动并补充语气](https://raw.githubusercontent.com/ChosenEcho/try-together/main/document/showcase/clarify-note.png)](https://github.com/ChosenEcho/try-together/blob/main/document/showcase/README.md#一起说清)
 
 ## 安装与升级
 
