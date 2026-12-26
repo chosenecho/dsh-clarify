@@ -31,7 +31,7 @@
 https://chosenecho.github.io/dsh-plugin-index/index.json
 ```
 
-也可以从 [GitHub Releases](https://github.com/chosenecho/dsh-clarify/releases/latest) 下载 `.tgz` 安装包和 `SHA256SUMS.txt` 校验文件。兼容范围为 `^0.3.0-rc.4`。若已启用本地版 `@local/dsh-clarify`，请先停用它，避免按钮和服务路径重复。
+也可以从 [GitHub Releases](https://github.com/chosenecho/dsh-clarify/releases/latest) 下载 `.tgz` 安装包和 `SHA256SUMS.txt` 校验文件。支持 DeepSeek Harness `0.3.0-rc.1` 至 `0.3.0-rc.5`。若已启用本地版 `@local/dsh-clarify`，请先停用它，避免按钮和服务路径重复。
 
 ## 如何回答
 

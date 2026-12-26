@@ -24,7 +24,7 @@ If the model already has enough information, the plugin shows **No changes neede
 https://chosenecho.github.io/dsh-plugin-index/index.json
 ```
 
-[GitHub Releases](https://github.com/chosenecho/dsh-clarify/releases/latest) also provides a `.tgz` package and `SHA256SUMS.txt`. Requires Harness `^0.3.0-rc.4`. Disable any local `@local/dsh-clarify` copy first to avoid duplicate buttons and routes.
+[GitHub Releases](https://github.com/chosenecho/dsh-clarify/releases/latest) also provides a `.tgz` package and `SHA256SUMS.txt`. Supports DeepSeek Harness `0.3.0-rc.1` through `0.3.0-rc.5`. Disable any local `@local/dsh-clarify` copy first to avoid duplicate buttons and routes.
 
 ## Answer at your own pace
 

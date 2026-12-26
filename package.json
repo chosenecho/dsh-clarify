@@ -1,6 +1,6 @@
 {
   "name": "dsh-clarify",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "type": "module",
   "description": "Answer a few questions in DeepSeek Harness, review the revised draft, and send it when ready.",
   "license": "MIT",
@@ -24,7 +24,7 @@
     "CHANGELOG.md"
   ],
   "engines": {
-    "dsh": "^0.3.0-rc.4"
+    "dsh": ">=0.3.0-rc.1 <=0.3.0-rc.5"
   },
   "scripts": {
     "build": "node scripts/build.mjs",
