@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased · alpha
+
+- Target DSH `0.4.0-alpha.2` and read the public model selection projection with the existing route priority.
+- Require a live composer revision before updating or restoring a draft.
+
 ## [2.0.0] - 2026-12-26 · 一起说清 / Clarify Together
 
 - Source package, bundle, API and locale namespace now use `dsh-clarify-together`. Disable and uninstall the previous `dsh-clarify` package before installing this release.

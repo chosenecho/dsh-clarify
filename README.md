@@ -24,7 +24,7 @@
 
 ## 安装与升级
 
-适用于 DeepSeek Harness Web 对话界面。当前源码声明兼容 `0.3.0-rc.1` 至 `0.3.0-rc.5`（含）。
+适用于 DeepSeek Harness Web 对话界面。本分支仅支持 `0.4.0-alpha.2`。从源码安装时，在本仓根目录运行 `npm run build` 和 `npm pack`，再通过宿主安装生成的 `.tgz`。使用以下索引或发行包前，请核对包内 `engines.dsh` 与宿主版本是否一致。
 
 **从「澄清需求」迁移**时，请先停用并卸载旧包 `dsh-clarify` 和本地副本（如 `@local/dsh-clarify`）。从 2.0.0 起包名改为 `dsh-clarify-together`，旧包不会自动升级。请勿并装，以免出现重复按钮。
 

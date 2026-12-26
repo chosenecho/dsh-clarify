@@ -33,6 +33,7 @@
       "editing back to identical text, session teardown or a new round retires restore",
       "missing, throwing or refusing insertion never claims success, clipboard denial permits manual copy",
       "native quote previews are opaque even when absent from InputState.occurrences",
+      "restore rechecks live revision, reference identity and attachment order even on stale clicks",
       "revision-guarded update and one restore preserve native references, separators and ordered attachments",
       "same-text revision, reordered attachments and sending discard late updates and copy offers",
       "split request copies only the suggestion, without replacing intervening references",
@@ -42,6 +43,7 @@
     ],
     "tests/host.test.mjs": [
       "HTTP validation: wrong path, wrong method, bad JSON and non-object body",
+      "alpha.2 reads only the public model selection and ignores a failed projection prefix",
       "already-unchanged synthesis is reported with changed=false",
       "answer payload errors from the HTTP route",
       "answer validation rejects malformed payloads before any model call",
@@ -72,12 +74,12 @@
   "testSources": {
     "scripts/check-i18n.mjs": "03227a0c4617f6892d8f3644af7ab8bcf8df243c496fe7b1c61b050fe6e0588e",
     "tests/client.test.mjs": "aea7477f666bb3d9e80d4c0113a8db843fba30cace50401ff99601536dd03c19",
-    "tests/composer.test.mjs": "2c2b1bbd1c5e697c3a4c446ce9902e72a0aca80839ba9b46b3255096d5eeaf10",
-    "tests/host.test.mjs": "bc2124cbdd6cda6879bb615776686444bc44dc3b08aef6b034752122bda73cc4",
+    "tests/composer.test.mjs": "625139cf3b8ff3720b3f6558f08f821fe41922ddc223b1edc6dc7645114d4c8d",
+    "tests/host.test.mjs": "cbd8bf4420ec8f1428a87dd7e181de11bfc71dc4c6aa00252e25cad2bc25dee6",
     "tests/i18n.test.mjs": "f5c38afbe2b0d159ab8277f6bb86f4834a753a2555eaea1deaa97be552f3ad1d",
-    "tests/regression/checks.py": "7fd9f290b4bcf1c70c7ce62d6e6059ea784786f8656344aa754316ab4e88d121",
+    "tests/regression/checks.py": "9586942bc457ddab053cf91f330ed2ea9fa9d0cb1cc7890a5d863326aa2a58dc",
     "tests/regression/compare.py": "22da5f55312fdda28a143cbcd7cb3e02c89cce4f71a0658a8fa513f1a2947680",
-    "tests/regression/entry.mjs": "6a43c2c393443665e6365dba7dc6eef1a39dbb1c29a0da1a8ea99d4455f11d74",
+    "tests/regression/entry.mjs": "a275d2ef74a0c62d21480c70e1cb17b7ce41bfb270511a275cf6841c438e7b8b",
     "tests/regression/reporter.mjs": "b5953c87e82437cd3b89abefe8e413426ecd0760f93e424a1a87de774d95e77d",
     "tests/regression/run.py": "40a9e1c2808f302b201797da70b1d3a27939254e37a5cbd52bddb2571863ac8c",
     "tests/regression/test_compare.py": "efd4b1a27d89850d3b6169d60b1df14da1b924d3b8717bd109b6ce92a82e3f1f"

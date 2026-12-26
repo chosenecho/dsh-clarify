@@ -2,7 +2,7 @@
 
 ## DSH 接入
 
-- `package.json` 的 `engines.dsh` 声明兼容范围 `>=0.3.0-rc.1 <=0.3.0-rc.5`，通过 `cordis.patch.yml` 加载 `dsh-clarify-together`。`index.js` 注入 `webServer` 和 `llm`，按需读取会话。
+- `package.json` 的 `engines.dsh` 精确指定 `0.4.0-alpha.2`，通过 `cordis.patch.yml` 加载 `dsh-clarify-together`。`index.js` 注入 `webServer` 和 `llm`，按需读取会话。
 - Web 客户端在 `conversation.input.right` 注册 `dsh-clarify-together-button`，从宿主取得会话、草稿和操作接口。源码为 `src/client.js`，构建将 `src/i18n/` 内联到根目录 `client.js`。`locale/` 单独提供插件名称和描述。
 
 ## 两次操作共用一个接口
@@ -14,7 +14,7 @@
 | `sessionId, draft` | 解析模型的 `ENOUGH` 或 `Q:`、`QM:` 题组，返回 `enough` 或 `questions`。解析失败只追加一次修复调用，再失败返回错误。 |
 | `sessionId, draft, answers` | 数组各项包含题干、是否多选、选中文字和补充。客户端只提交已答题目，服务端也从模型输入中省略空答案。整理调用一次，拒绝空结果或增长超限的结果，成功返回 `clear`、`text` 和 `changed`。 |
 
-每次请求重新选择模型并取上下文。模型依次取会话选择、会话头、默认配置。可见对话按最近优先截取，最多 6 条，每条按 600 字符截取，累计行长预算 3200，按时间顺序拼接。每次模型流调用设 60 秒超时，分析修复另计。
+每次请求重新选择模型并取上下文。通过 `sessionProjections.getProjections(session, ['modelSelection'])` 读取公开视图，依次取 `next`、`lastUsed`。投影出错时忽略可能过期的值。没有有效选择时依次取会话头、默认配置。可见对话按最近优先截取，最多 6 条，每条按 600 字符截取，累计行长预算 3200，按时间顺序拼接。每次模型流调用设 60 秒超时，分析修复另计。
 
 ## 取消和回填
 
@@ -22,8 +22,8 @@
 
 ## 编辑范围与写回
 
-以 DSH 0.3.0-rc.4 为核对基准。右侧槽位提供 `useInput` 与 `inputActions`。草稿投影 `draft` 展开原生引用，`occurrences` 不含引文。浏览器只读同一 `[data-composer-card]` 内的 `[data-composer-input]`。按编辑器探测坐标把文件芯片和引文各计为一个 UTF-16 单元，忽略预览子树。纯文本按段落与换行还原。无法识别编辑器或不匹配时停止。活动区展开时普通控件祖先带有 `hidden`。宽窗下活动区可保持收起，因此同时检查同卡 `[data-slot="conversation.input.activity"] [aria-busy="true"]`。MutationObserver 监视属性和活动节点挂载，在接管时立即取消，结束后只恢复可用性。每次操作同步复核，避免观察器尚未执行时误写。
+以 DSH 0.4.0-alpha.2 为核对基准。右侧槽位提供 `useInput` 与 `inputActions`。草稿投影 `draft` 展开原生引用，`occurrences` 不含引文。浏览器只读同一 `[data-composer-card]` 内的 `[data-composer-input]`。按编辑器探测坐标把文件芯片和引文各计为一个 UTF-16 单元，忽略预览子树。纯文本按段落与换行还原。无法识别编辑器或不匹配时停止。活动区展开时普通控件祖先带有 `hidden`。宽窗下活动区可保持收起，因此同时检查同卡 `[data-slot="conversation.input.activity"] [aria-busy="true"]`。MutationObserver 监视属性和活动节点挂载，在接管时立即取消，结束后只恢复可用性。每次操作同步复核，避免观察器尚未执行时误写。
 
 - 仅发送可编辑文字。引用前后只有一处非空请求时，保留分隔空白，使用 `insertText(text, { start, end, draftRev })` 原位替换。引用分隔多段请求时只提供复制，避免非原子多次写入。`setDraft` 会移除原生结构，禁止用来兜底。
-- 开始、提交、应用和恢复时检查会话动作、可编辑阶段、范围、附件顺序、引用身份和版本。用 `captureInsertion()` 复核实时版本。宿主拒写或抛错时保留原稿，仍有效的建议可复制。剪贴板不可用时显示可手动复制的文本。
+- 开始、提交、应用和恢复时检查会话动作、可编辑阶段、范围、附件顺序、引用身份和版本。用 `captureInsertion()` 复核实时版本，无法确认时停止操作。宿主拒写或抛错时保留原稿，仍有效的建议可复制。剪贴板不可用时显示可手动复制的文本。
 - 仅在写入返回 true 且下一版内容与预期匹配时显示恢复入口。恢复只替换本轮写入范围。修改、发送、重新开始、活动区接管或卸载均清除旧授权，切回和刷新不会恢复。

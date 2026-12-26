@@ -77,7 +77,13 @@ function makeHarness(options = {}) {
           return options.noSession === true ? undefined : { get: (id) => (id === 's1' ? session : undefined) };
         case 'sessionProjections':
           return options.noProjection === true ? undefined : {
-            stateOf: (_session, key) => (key === 'modelSelection' ? { pending: options.projectionRoute ?? route } : undefined),
+            getProjections(subject, keys) {
+              if (subject !== session || keys.length !== 1 || keys[0] !== 'modelSelection') return undefined;
+              return {
+                values: { modelSelection: options.selection ?? { next: options.projectionRoute ?? route, lastUsed: null } },
+                meta: { modelSelection: { error: !!options.projectionError } },
+              };
+            },
           };
         case 'agentDefaultModel':
           return { currentSelection: () => (options.defaultRoute === undefined ? route : options.defaultRoute) };
@@ -368,6 +374,31 @@ test('model routing: conversation pick first, then header, then default; missing
   assert.deepEqual(routeFor(noSession.ctx, 's1'), fallback);
   const none = makeHarness({ noSession: true, defaultRoute: null });
   assert.equal(routeFor(none.ctx, 's1'), null);
+});
+
+test('alpha.2 reads only the public model selection and ignores a failed projection prefix', () => {
+  const next = { provider: 'picked', model: 'new', reasoningEffort: 'high' };
+  const lastUsed = { provider: 'previous', model: 'old' };
+  const headerRoute = { provider: 'header', model: 'current' };
+  for (const [selection, projectionError, expected] of [
+    [{ next, lastUsed }, false, next],
+    [{ next: null, lastUsed }, false, lastUsed],
+    [{ next, lastUsed }, true, headerRoute],
+    [{ next: null, lastUsed: null }, false, headerRoute],
+  ]) {
+    const { ctx } = makeHarness({ selection, projectionError, headerRoute });
+    const get = ctx.get;
+    let legacyReads = 0;
+    ctx.get = key => {
+      const service = get(key);
+      if (key === 'sessionProjections') Object.defineProperty(service, 'stateOf', {
+        get() { legacyReads++; throw Error('deprecated'); },
+      });
+      return service;
+    };
+    assert.deepEqual(routeFor(ctx, 's1'), expected);
+    assert.equal(legacyReads, 0);
+  }
 });
 
 test('no model service or no route yields NO_MODEL', async () => {

@@ -175,6 +175,26 @@ test('editing back to identical text, session teardown or a new round retires re
   }
 });
 
+test('restore rechecks live revision, reference identity and attachment order even on stale clicks', async () => {
+  for (const conflict of [
+    c => { c.actions.captureInsertion = undefined; },
+    c => { c.actions.captureInsertion = () => ({ draftRev: c.input.draftRev + 1 }); },
+    c => { c.input.occurrences[0].occurrenceId++; },
+    c => { c.input.attachmentIds.reverse(); },
+    c => { c.input.phase = 'adjudicating'; },
+  ]) {
+    const c = composer('@file  听写定稿');
+    c.input.occurrences.push({ occurrenceId: 1, offset: 0, length: 5, source: 'file', ref: 'a.pdf' });
+    await c.answer();
+    const restore = c.get('link').props.onClick;
+    conflict(c);
+    restore();
+    assert.equal(c.writes.length, 1);
+    assert.equal(c.input.draft, '@file  生成网页');
+    assert.equal(c.get('link'), undefined);
+  }
+});
+
 test('commands, long requests, attachments alone and references alone never reach the model', () => {
   for (const text of ['  /help', '😀'.repeat(8001), ' ', '@file']) {
     const c = composer(text);

@@ -255,7 +255,8 @@ window.__ModuleLoader__.load({
       if (!expected || !now || now.doc !== expected.doc || now.structure !== expected.structure ||
           now.draftRev !== expected.draftRev || view.actions !== expected.actions) return false;
       try {
-        return !view.actions?.captureInsertion || view.actions.captureInsertion().draftRev === now.draftRev;
+        return Number.isInteger(now.draftRev) &&
+          view.actions?.captureInsertion?.().draftRev === now.draftRev;
       } catch { return false; }
     }
 

@@ -223,9 +223,14 @@ export function routeFor(ctx, sessionId) {
   let conversation = null;
   try {
     const projections = ctx.get('sessionProjections');
-    if (session && typeof projections?.stateOf === 'function') {
-      const state = projections.stateOf(session, 'modelSelection');
-      conversation = routeOf(state?.pending) ?? routeOf(state?.lastUsed);
+    if (session) {
+      const snapshot = projections?.getProjections?.(session, ['modelSelection']);
+      // The public view resolves pending ?? lastUsed. A failed projection may
+      // still contain a stale prefix, so fall through to the request header.
+      if (!snapshot?.meta?.modelSelection?.error) {
+        const selection = snapshot?.values?.modelSelection;
+        conversation = routeOf(selection?.next) ?? routeOf(selection?.lastUsed);
+      }
     }
   } catch {
     conversation = null;
