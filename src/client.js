@@ -1,10 +1,10 @@
 /**
- * dsh-clarify — browser half.
+ * dsh-clarify-together — browser half.
  *
  * One compact "Clarify" button in the composer. Clicking it opens a
  * floating popover that grows from the button's center line: analysis first,
  * then one question at a time with native radio/checkbox options plus an
- * always-available Other field, Back/Next, and Finish. Finish sends the
+ * always-available Other field, Previous/Next, and Update draft. Updating sends the
  * user's confirmed answers to the host, which merges only those details into
  * the draft. When the draft already has enough information, nothing changes.
  *
@@ -13,13 +13,13 @@
  * the portal root, so the floating window stays an opaque, themed surface.
  */
 window.__ModuleLoader__.load({
-  id: 'dsh-clarify',
+  id: 'dsh-clarify-together',
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const NS = 'dsh-clarify';
-    const API = '/dsh-clarify/api/clarify';
-    const STYLE_ATTR = 'dsh-clarify';
+    const NS = 'dsh-clarify-together';
+    const API = '/dsh-clarify-together/api/clarify';
+    const STYLE_ATTR = 'dsh-clarify-together';
     const MAX_OTHER_CHARS = 500;
     const NOTICE_MS = 4200;
     const MINI_NOTICE_MS = 2000;
@@ -69,7 +69,9 @@ window.__ModuleLoader__.load({
 
     function fresh() {
       return {
-        phase: 'idle', // idle | analyzing | open | generating | done
+        phase: 'idle', // idle | analyzing | open | generating | copy | done
+        range: null,
+        manualCopy: false,
         step: 0,
         draft: '',
         questions: [],
@@ -99,7 +101,7 @@ window.__ModuleLoader__.load({
         try {
           fn();
         } catch (error) {
-          console.error('[dsh-clarify] subscriber failed', error);
+          console.error('[dsh-clarify-together] subscriber failed', error);
         }
       }
     }
@@ -139,8 +141,148 @@ window.__ModuleLoader__.load({
       }
     }
 
-    function setView(sessionId, draft, actions) {
-      views.set(sessionId, { draft, actions });
+    // InputState.draft expands chips. TokenSpan counts each chip (including
+    // quotes absent from occurrences) as ONE UTF-16 unit. Never read previews.
+    const ATOM = '\uFFFC';
+    function detectDocument(editor) {
+      function visit(node) {
+        if (node.nodeType === 3) return node.nodeValue;
+        if (node.matches('[data-composer-chip],[data-composer-quote]')) return ATOM;
+        if (node.matches('[data-composer-command],[contenteditable="false"],[data-lexical-decorator]')) throw Error();
+        if (node.tagName === 'BR') return node.nextSibling ? '\n' : '';
+        return Array.from(node.childNodes, visit).join('');
+      }
+      return Array.from(editor.children, visit).join('\n');
+    }
+
+    function readDraft(input, editor) {
+      const raw = input?.draft;
+      if (typeof raw !== 'string' || (input.phase && input.phase !== 'plain')) return null;
+      let doc = raw;
+      const refs = input.occurrences ?? [];
+      if (editor) {
+        if (!editor.isContentEditable || editor.matches('[data-composer-composing]')) return null;
+        try { doc = detectDocument(editor); } catch { return null; }
+        const atoms = editor.querySelectorAll('[data-composer-chip],[data-composer-quote]').length;
+        const pieces = doc.split(ATOM);
+        if (editor.querySelectorAll('[data-composer-chip]').length !== refs.length ||
+            pieces.length !== atoms + 1 || (!atoms && doc !== raw)) return null;
+        // Reject a stale DOM or unexpected extra text around atomic nodes.
+        if (atoms) {
+          if (!raw.startsWith(pieces[0]) || !raw.endsWith(pieces.at(-1))) return null;
+          let cursor = pieces[0].length;
+          for (const part of pieces.slice(1, -1)) {
+            const offset = raw.indexOf(part, cursor + 1);
+            if (offset < 0) return null;
+            cursor = offset + part.length;
+          }
+          if (cursor >= raw.length - pieces.at(-1).length) return null;
+        }
+      } else {
+        // Hosts publishing explicit clipboard ranges can also be read without a DOM.
+        const ranges = [...refs, ...(input.quotes ?? [])].sort((a, b) => b.offset - a.offset);
+        let limit = raw.length;
+        for (const { offset, length } of ranges) {
+          if (!Number.isInteger(offset) || !Number.isInteger(length) || length < 1 ||
+              offset < 0 || offset + length > limit) return null;
+          doc = doc.slice(0, offset) + ATOM + doc.slice(offset + length);
+          limit = offset;
+        }
+      }
+      const parts = doc.split(ATOM);
+      const active = parts.filter(part => part.trim());
+      if (!active.length) return null;
+      const single = active.length === 1;
+      const draft = single && parts.length === 1 ? doc : active.map(part => part.trim()).join('\n');
+      const start = single ? doc.indexOf(draft) : -1;
+      const structure = JSON.stringify([input.attachmentIds ?? [],
+        refs.map(ref => [ref.occurrenceId, ref.source, ref.ref])]);
+      return { draft, doc, start, end: start + draft.length, structure, draftRev: input.draftRev };
+    }
+
+    const ACTIVITY = '[data-slot="conversation.input.activity"]';
+    const BUSY_ACTIVITY = ACTIVITY + ' [aria-busy="true"]';
+
+    function blocked(root, card) {
+      return root?.closest('[hidden]') || card?.querySelector(BUSY_ACTIVITY);
+    }
+
+    // The activity can keep its normal width while busy. Observe only this
+    // card; the Clarify button's own aria-busy must never cancel its request.
+    function watchComposer(root, sessionId, refresh) {
+      const card = root?.closest('[data-composer-card]');
+      if (!card) return;
+      const observer = new MutationObserver(records => {
+        let relevant = false;
+        let interrupted = false;
+        for (const record of records) {
+          const { target, attributeName, oldValue } = record;
+          if (attributeName === 'hidden' && target.contains(root)) {
+            relevant = true;
+            interrupted ||= oldValue === null;
+          } else if (attributeName === 'aria-busy' && target.closest(ACTIVITY)) {
+            relevant = true;
+            // A complete busy interval may be batched into a single callback.
+            interrupted ||= oldValue === 'true';
+          } else if (record.type === 'childList') {
+            relevant ||= !!target.closest(ACTIVITY) || Array.from(record.addedNodes).some(
+              node => node.matches?.(ACTIVITY) || node.querySelector?.(ACTIVITY));
+          } else if (target.matches('[data-composer-input]')) {
+            relevant = true;
+          }
+        }
+        if (!relevant) return;
+        if (interrupted || blocked(root, card)) cancelSession(sessionId);
+        refresh(v => v + 1);
+      });
+      observer.observe(card, { subtree: true, childList: true, attributes: true, attributeOldValue: true,
+        attributeFilter: ['hidden', 'aria-busy', 'contenteditable', 'data-composer-composing'] });
+      refresh(v => v + 1);
+      return () => observer.disconnect();
+    }
+
+    function snapshot(view) {
+      if (!view) return null;
+      const root = view.root.current;
+      const card = root?.closest('[data-composer-card]');
+      const editor = card?.querySelector('[data-composer-input]');
+      if (blocked(root, card) || (typeof document !== 'undefined' && !editor)) return null;
+      return readDraft(view.input, editor);
+    }
+
+    function matches(view, expected) {
+      const now = snapshot(view);
+      if (!expected || !now || now.doc !== expected.doc || now.structure !== expected.structure ||
+          now.draftRev !== expected.draftRev || view.actions !== expected.actions) return false;
+      try {
+        return !view.actions?.captureInsertion || view.actions.captureInsertion().draftRev === now.draftRev;
+      } catch { return false; }
+    }
+
+    function returnFocus(view) {
+      if (typeof document === 'undefined' || !view?.root.current || !document.hasFocus()) return;
+      const root = view.root.current;
+      const card = root.closest('[data-composer-card]');
+      const editor = card?.querySelector('[data-composer-input]');
+      const active = document.activeElement;
+      if (!editor?.isContentEditable || !editor.getClientRects().length || blocked(root, card) ||
+          document.querySelector('[aria-modal="true"]') ||
+          !(root.contains(active) || view.panel.current?.contains(active) || active === document.body)) return;
+      editor.focus();
+    }
+
+    function dismiss(sessionId) {
+      returnFocus(views.get(sessionId));
+      cancelSession(sessionId);
+    }
+
+    function replaceRequest(actions, range, text) {
+      if (range.start < 0 || !Number.isInteger(range.draftRev) ||
+          typeof actions?.insertText !== 'function' || text.includes(ATOM)) return 'preserved';
+      try {
+        const { start, end, draftRev } = range;
+        return actions.insertText(text, { start, end, draftRev }) === true ? null : 'writeFailed';
+      } catch { return 'writeFailed'; }
     }
 
     function errorKey(response) {
@@ -202,45 +344,62 @@ window.__ModuleLoader__.load({
 
     function applyResult(sessionId, submittedDraft, text) {
       const view = views.get(sessionId);
-      if (view === undefined || view.draft !== submittedDraft) {
-        setState(sessionId, idleWithNotice(infoNotice('changedWhileBusy')));
-        return;
-      }
+      const range = stateFor(sessionId).range;
+      if (!matches(view, range)) return cancelSession(sessionId);
       if (text.trim() === submittedDraft.trim()) {
+        returnFocus(view);
         setState(sessionId, idleWithNotice(infoNotice('unchangedNotice')));
         return;
       }
-      if (typeof view.actions?.setDraft !== 'function') {
-        setState(sessionId, idleWithNotice(errorNotice('err_UNKNOWN')));
+      const error = replaceRequest(view.actions, range, text);
+      if (error) {
+        if (!matches(view, range)) return cancelSession(sessionId);
+        setState(sessionId, { phase: 'copy', error, result: text });
         return;
       }
-      try {
-        view.actions.setDraft(text);
-      } catch {
-        setState(sessionId, idleWithNotice(errorNotice('err_UNKNOWN')));
-        return;
-      }
-      setState(sessionId, Object.assign(fresh(), {
-        phase: 'done',
-        draft: submittedDraft,
-        backup: submittedDraft,
-        result: text,
-      }));
+      const doc = range.doc.slice(0, range.start) + text + range.doc.slice(range.end);
+      const updated = { ...range, doc, end: range.start + text.length, draftRev: range.draftRev + 1 };
+      returnFocus(view);
+      setState(sessionId, { ...fresh(), phase: 'done', range: updated, backup: submittedDraft, result: text });
     }
 
-    async function analyze(sessionId, draft) {
+    async function copySuggestion(sessionId) {
       const current = stateFor(sessionId);
-      if (current.phase === 'analyzing' || current.phase === 'generating') return;
+      if (current.phase !== 'copy' || !matches(views.get(sessionId), current.range)) return cancelSession(sessionId);
+      try {
+        await navigator.clipboard.writeText(current.result);
+        if (stateFor(sessionId) === current) {
+          returnFocus(views.get(sessionId));
+          closeWithNotice(sessionId, infoNotice('copied'));
+        }
+      } catch {
+        if (stateFor(sessionId) === current) setState(sessionId, { manualCopy: true });
+      }
+    }
+
+    async function analyze(sessionId) {
+      const current = stateFor(sessionId);
+      if (!['idle', 'done'].includes(current.phase)) return;
+      const view = views.get(sessionId);
+      const range = snapshot(view);
+      if (!range) return;
+      range.actions = view.actions;
+      if (!matches(view, range)) return;
+      const { draft } = range;
+      if (draft.trimStart().startsWith('/')) return closeWithNotice(sessionId, errorNotice('err_COMMAND'));
+      if (Array.from(draft).length > 8000) return closeWithNotice(sessionId, errorNotice('err_TOO_LONG'));
       abortController(sessionId);
       const controller = new AbortController();
       controllers.set(sessionId, controller);
       const serial = nextSerial(sessionId);
-      setState(sessionId, Object.assign(fresh(), { phase: 'analyzing', draft }));
+      setState(sessionId, Object.assign(fresh(), { phase: 'analyzing', draft, range }));
       try {
         const res = await postJson({ sessionId, draft }, controller.signal);
         if (serial !== serials.get(sessionId)) return;
         controllers.delete(sessionId);
+        if (!matches(views.get(sessionId), range)) return cancelSession(sessionId);
         if (res.ok === true && res.kind === 'enough') {
+          returnFocus(view);
           setState(sessionId, idleWithNotice({ tone: 'info', compact: true, key: 'enoughNotice' }));
           return;
         }
@@ -319,7 +478,7 @@ window.__ModuleLoader__.load({
       const current = stateFor(sessionId);
       if (current.phase !== 'open' || current.questions.length === 0) return;
       const view = views.get(sessionId);
-      if (view === undefined || view.draft !== current.draft) {
+      if (!matches(view, current.range)) {
         closeWithNotice(sessionId, infoNotice('changedDuringQuestions'));
         return;
       }
@@ -333,7 +492,7 @@ window.__ModuleLoader__.load({
           selected: selected.filter((optionIndex) => Number.isInteger(optionIndex) && optionIndex >= 0 && optionIndex < question.options.length).map((optionIndex) => question.options[optionIndex]),
           other: answer.other.trim(),
         };
-      });
+      }).filter(hasContent);
       abortController(sessionId);
       const controller = new AbortController();
       controllers.set(sessionId, controller);
@@ -371,14 +530,12 @@ window.__ModuleLoader__.load({
       const current = stateFor(sessionId);
       if (current.phase !== 'done') return;
       const view = views.get(sessionId);
-      if (view === undefined || typeof view.actions?.setDraft !== 'function') return;
-      try {
-        view.actions.setDraft(current.backup);
-      } catch {
-        setState(sessionId, { notice: errorNotice('err_UNKNOWN') });
+      if (!matches(view, current.range)) return cancelSession(sessionId);
+      if (replaceRequest(view.actions, current.range, current.backup)) {
+        setState(sessionId, { notice: errorNotice('restoreFailed') });
         return;
       }
-      setState(sessionId, fresh());
+      dismiss(sessionId);
     }
 
     function readThemeVars(element) {
@@ -404,12 +561,12 @@ window.__ModuleLoader__.load({
     // Pure geometry: center the floating window on the button's center line
     // (clamped to the viewport); the arrow always points back at that center.
     function computeGeometry(rect, viewportWidth, viewportHeight) {
-      const width = Math.min(POPOVER_WIDTH, viewportWidth);
-      const gutter = Math.min(8, (viewportWidth - width) / 2);
+      const width = Math.min(POPOVER_WIDTH, Math.max(0, viewportWidth - 20));
+      const gutter = Math.min(10, (viewportWidth - width) / 2);
       const center = rect.left + rect.width / 2;
       const left = Math.max(gutter, Math.min(center - width / 2, viewportWidth - width - gutter));
       const arrowLeft = Math.max(18, Math.min(width - 18, center - left));
-      const bottom = Math.max(8, viewportHeight - rect.top + 9);
+      const bottom = Math.max(8, viewportHeight - rect.top + 12);
       const maxHeight = Math.max(0, viewportHeight - bottom - 10);
       return { left, bottom, width, arrowLeft, maxHeight };
     }
@@ -431,18 +588,23 @@ window.__ModuleLoader__.load({
 
     function ClarifyButton(props) {
       const sessionId = props.sessionId;
-      const draft = props.useInput((state) => (state !== null && typeof state?.draft === 'string' ? state.draft : ''));
-      setView(sessionId, draft, props.inputActions);
+      const input = props.useInput(state => state);
+      const draft = input?.draft;
       const state = useStore(sessionId);
       const locale = React.useSyncExternalStore(subscribeLocale, localeSnapshot);
       const rootRef = React.useRef(null);
+      const panelRef = React.useRef(null);
+      const view = { input, root: rootRef, panel: panelRef, actions: props.inputActions };
+      views.set(sessionId, view);
+      const [, refresh] = React.useState(0);
+      React.useLayoutEffect(() => watchComposer(rootRef.current, sessionId, refresh), [sessionId]);
       const bodyRef = React.useRef(null);
       const inputRef = React.useRef(null);
       const [placement, setPlacement] = React.useState(null);
 
       const analyzing = state.phase === 'analyzing';
       const generating = state.phase === 'generating';
-      const dialogOpen = analyzing || state.phase === 'open' || generating;
+      const dialogOpen = analyzing || state.phase === 'open' || generating || state.phase === 'copy';
       const notice = state.notice;
       const needsOverlay = dialogOpen || notice !== null;
 
@@ -457,10 +619,12 @@ window.__ModuleLoader__.load({
         const update = () => {
           const element = rootRef.current;
           if (element === null || typeof element.getBoundingClientRect !== 'function') return;
-          const rect = element.getBoundingClientRect();
+          const rect = (element.querySelector('.dsh-clarify-btn') ?? element).getBoundingClientRect();
+          const card = element.closest('[data-composer-card]');
+          const top = window.innerWidth < 650 && card ? card.getBoundingClientRect().top : rect.top;
           const viewportWidth = window.innerWidth || 1024;
           const viewportHeight = window.innerHeight || 768;
-          const geometry = computeGeometry(rect, viewportWidth, viewportHeight);
+          const geometry = computeGeometry({ left: rect.left, width: rect.width, top }, viewportWidth, viewportHeight);
           const vars = readThemeVars(element);
           const themeKey = JSON.stringify(vars);
           const next = Object.assign({ vars, themeKey }, geometry);
@@ -470,6 +634,9 @@ window.__ModuleLoader__.load({
             && previous.maxHeight === next.maxHeight && previous.themeKey === next.themeKey ? previous : next));
         };
         update();
+        const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(update) : null;
+        const card = rootRef.current?.closest('[data-composer-card]');
+        if (card) resize?.observe(card);
         const theme = window.matchMedia('(prefers-color-scheme: dark)');
         const observer = new MutationObserver(update);
         observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-ds-theme-source', 'style', 'class'] });
@@ -477,6 +644,7 @@ window.__ModuleLoader__.load({
         window.addEventListener('resize', update);
         window.addEventListener('scroll', update, true);
         return () => {
+          resize?.disconnect();
           observer.disconnect();
           theme.removeEventListener('change', update);
           window.removeEventListener('resize', update);
@@ -487,35 +655,49 @@ window.__ModuleLoader__.load({
       // Native autofocus may scroll past the beginning of a long question.
       React.useLayoutEffect(() => {
         if (bodyRef.current) bodyRef.current.scrollTop = 0;
-      }, [state.phase, state.step]);
+        const panel = panelRef.current;
+        if (!panel || document.querySelector('[aria-modal="true"]') || !document.hasFocus()) return;
+        const active = document.activeElement;
+        if (active !== document.body && !rootRef.current?.contains(active) && !panel.contains(active)) return;
+        const target = panel.querySelector('input:checked') ?? panel.querySelector('input, .dsh-clarify-primary')
+          ?? panel.querySelector('button');
+        target?.focus({ preventScroll: true });
+        target?.scrollIntoView({ block: 'nearest' });
+      }, [state.phase, state.step, placement !== null]);
 
       // Chromium sizes the field by its contents. Older WebViews need a measured height.
       const otherText = state.answers[state.step]?.other;
       React.useLayoutEffect(() => {
         const field = inputRef.current;
-        if (!field || window.CSS?.supports?.('field-sizing', 'content')) return;
-        field.style.height = 'auto';
-        field.style.height = field.scrollHeight + 'px';
+        if (!field) return;
+        if (!window.CSS?.supports?.('field-sizing', 'content')) {
+          field.style.height = 'auto';
+          field.style.height = field.scrollHeight + 'px';
+        }
+        if (document.activeElement === field) field.scrollIntoView({ block: 'nearest' });
       }, [placement, state.phase, state.step, otherText, locale]);
 
       // Closing on unmount (session switch) aborts any in-flight request and
       // never leaves a stale busy state behind.
-      React.useEffect(() => () => {
-        abortController(sessionId);
-        const current = stateFor(sessionId);
-        if (current.phase === 'analyzing' || current.phase === 'open' || current.phase === 'generating') {
-          nextSerial(sessionId);
-          setState(sessionId, fresh());
-        }
+      React.useLayoutEffect(() => {
+        views.set(sessionId, view);
+        return () => {
+          cancelSession(sessionId);
+          views.delete(sessionId);
+          states.delete(sessionId);
+        };
       }, [sessionId]);
 
       // Escape cancels the dialog or analysis without changing the draft.
       React.useEffect(() => {
         if (!dialogOpen || typeof document === 'undefined') return undefined;
         const onKeyDown = (event) => {
-          if (event.key === 'Escape' && !event.defaultPrevented && !document.querySelector('[aria-modal="true"][data-shortcut-modal="settings"]')) {
+          if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing && event.keyCode !== 229 &&
+              !Array.from(document.querySelectorAll('[aria-modal="true"],[role="menu"],[role="listbox"]'))
+                .some(layer => layer.getClientRects().length)) {
             event.preventDefault();
-            cancelSession(sessionId);
+            event.stopImmediatePropagation();
+            dismiss(sessionId);
           }
         };
         document.addEventListener('keydown', onKeyDown);
@@ -533,30 +715,33 @@ window.__ModuleLoader__.load({
       }, [sessionId, notice]);
 
       // Any edit to the draft invalidates the current analysis or Q&A at once.
-      const staleDraft = dialogOpen && draft !== state.draft;
-      React.useEffect(() => {
-        if (!staleDraft) return;
+      const staleDraft = (dialogOpen || state.phase === 'done') && !matches(view, state.range);
+      React.useLayoutEffect(() => {
+        if (!staleDraft || stateFor(sessionId) !== state) return;
+        if (state.phase === 'done' || state.phase === 'copy') return cancelSession(sessionId);
         closeWithNotice(sessionId, infoNotice(analyzing ? 'changedWhileAnalyzing' : 'changedDuringQuestions'));
-      }, [sessionId, staleDraft, draft, analyzing]);
+      }, [sessionId, staleDraft, state]);
 
-      const empty = draft.trim() === '';
-      const showRevert = state.phase === 'done' && state.result === draft && state.backup !== state.result;
+      const empty = !snapshot(view);
+      const showRevert = state.phase === 'done' && !staleDraft;
       const disabled = dialogOpen || empty;
-      const label = analyzing ? t('analyzing') : generating ? t('merging') : t('button');
+      const label = t('button');
       const title = analyzing
         ? t('analyzingTitle')
         : generating
           ? t('annGenerating')
           : dialogOpen
             ? t('popoverTitle')
-            : empty
+            : input?.phase === 'claimed'
+              ? t('err_COMMAND')
+              : empty
               ? t('needDraft')
               : t('buttonTitle');
       const position = { n: state.step + 1, total: state.questions.length };
       const liveText = analyzing
         ? t('annAnalyzing')
         : state.phase === 'open'
-          ? t('annQuestion', position)
+          ? [t('annQuestion', position), state.questions[state.step].question, state.questions[state.step].multiple && t('multiple')].filter(Boolean).join(' ')
           : generating
             ? t('annGenerating')
             : '';
@@ -580,14 +765,14 @@ window.__ModuleLoader__.load({
       const closeButton = dialogOpen ? h('button', {
         type: 'button',
         className: 'dsh-clarify-x',
-        'aria-label': analyzing || generating ? t('cancel') : t('close'),
+        'aria-label': t('close'),
         title: t('close'),
-        onClick: () => cancelSession(sessionId),
+        onClick: () => dismiss(sessionId),
       }, icon('close')) : null;
 
       if (analyzing || generating) {
         overlayNode = h('div', {
-          className: 'dsh-clarify-popover',
+          className: 'dsh-clarify-popover', ref: panelRef,
           role: 'dialog',
           'aria-modal': 'false',
           'aria-label': t('popoverTitle'),
@@ -599,6 +784,21 @@ window.__ModuleLoader__.load({
           h('span', { className: 'dsh-clarify-spin', 'aria-hidden': 'true' }),
           h('span', { className: 'dsh-clarify-busy-text' }, analyzing ? t('analyzingMessage') : t('annGenerating')),
           closeButton));
+      } else if (state.phase === 'copy') {
+        overlayNode = h('div', {
+          className: 'dsh-clarify-popover', ref: panelRef, role: 'dialog',
+          'aria-label': t('copy'), 'data-phase': 'copy', style: overlayStyle,
+        },
+        h('span', { className: 'dsh-clarify-arrow', 'aria-hidden': true, style: arrowStyle }),
+        h('div', { className: 'dsh-clarify-pop-body' },
+          h('div', { className: 'dsh-clarify-pop-head' },
+            h('span', { role: 'alert', className: 'dsh-clarify-qhead' }, t(state.error)), closeButton),
+          state.manualCopy ? h('textarea', { readOnly: true, dir: 'auto', value: state.result,
+            'aria-label': t('copyFailed'), onFocus: event => event.target.select() }) : null),
+        h('div', { className: 'dsh-clarify-pop-foot' },
+          state.manualCopy ? h('span', { role: 'alert' }, t('copyFailed')) : null,
+          h('button', { type: 'button', className: 'dsh-clarify-primary',
+            onClick: () => copySuggestion(sessionId) }, t('copy'))));
       } else if (state.phase === 'open') {
         const question = state.questions[state.step];
         const answer = state.answers[state.step] ?? { selected: [], other: '' };
@@ -608,7 +808,7 @@ window.__ModuleLoader__.load({
         const primaryDisabled = isLast && !anyAnswer;
         const primaryTitle = primaryDisabled ? t('needOneAnswer') : undefined;
         overlayNode = h('div', {
-          className: 'dsh-clarify-popover',
+          className: 'dsh-clarify-popover', ref: panelRef,
           role: 'dialog',
           'aria-modal': 'false',
           'aria-label': t('popoverTitle'),
@@ -636,7 +836,6 @@ window.__ModuleLoader__.load({
                 name: 'dsh-clarify-' + String(sessionId) + '-' + String(state.step),
                 value: String(optionIndex),
                 checked,
-                autoFocus: optionIndex === 0,
                 onChange: () => selectOption(sessionId, state.step, optionIndex),
               }),
               h('span', { className: 'dsh-clarify-option-text', dir: 'auto' }, option));
@@ -655,7 +854,10 @@ window.__ModuleLoader__.load({
               autoComplete: 'off',
               onChange: (event) => setOther(sessionId, state.step, event.target.value),
               onKeyDown: (event) => {
-                if (event.key === 'Enter') event.preventDefault();
+                if (event.key !== 'Enter' && event.key !== 'Escape') return;
+                const composing = event.nativeEvent?.isComposing || event.isComposing || event.keyCode === 229;
+                if (composing || event.key === 'Enter') event.stopPropagation?.();
+                if (!composing && event.key === 'Enter') event.preventDefault();
               },
             }))),
         state.error !== null
@@ -665,7 +867,7 @@ window.__ModuleLoader__.load({
           h('button', {
             type: 'button',
             className: 'dsh-clarify-cancel',
-            onClick: () => cancelSession(sessionId),
+            onClick: () => dismiss(sessionId),
           }, t('cancel')),
           h('span', { className: 'dsh-clarify-pop-grow' }),
           state.step > 0
@@ -726,9 +928,9 @@ window.__ModuleLoader__.load({
             'aria-busy': analyzing || generating || undefined,
             title,
             onClick: () => {
-              if (!dialogOpen && !empty) void analyze(sessionId, draft);
+              if (!dialogOpen && !empty) void analyze(sessionId);
             },
-          }, analyzing || generating ? h('span', { className: 'dsh-clarify-spin', 'aria-hidden': 'true' }) : icon('bubble'), label),
+          }, icon('bubble'), label),
           h('span', { className: 'dsh-clarify-sr', role: 'status', 'aria-live': 'polite' }, liveText)),
         overlay);
     }
@@ -784,7 +986,7 @@ body:has([aria-modal="true"][data-shortcut-modal="settings"]) :is(.dsh-clarify-p
 .dsh-clarify-input::placeholder{color:var(--clarify-muted);}
 .dsh-clarify-error{flex:none;margin:0 10px 6px;padding:7px 9px;max-height:112px;overflow-y:auto;border-radius:8px;font-size:12px;line-height:1.5;color:var(--dsw-alias-state-error-primary,#ff6b6b);background:var(--dsw-alias-bg-layer-2,#303033);white-space:normal;overflow-wrap:anywhere;word-break:break-word;}
 .dsh-clarify-pop-foot{flex:none;display:flex;align-items:center;flex-wrap:wrap;gap:4px;padding:6px 10px;border-top:1px solid var(--clarify-divider);}
-.dsh-clarify-pop-foot button{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:30px;padding:0 7px;border-radius:8px;font-size:12px;line-height:1;white-space:nowrap;}
+.dsh-clarify-pop-foot button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:30px;padding:0 7px;border-radius:8px;font-size:12px;line-height:1.25;white-space:normal;max-width:100%;}
 .dsh-clarify-cancel{margin-left:-5px;color:var(--clarify-muted);}
 .dsh-clarify-primary{font-weight:500;background:var(--clarify-accent);color:var(--dsw-alias-label-primary-foreground,#fff);}
 .dsh-clarify-primary:hover:not(:disabled){background:var(--dsw-alias-button-info-hover,var(--clarify-accent));}
@@ -808,15 +1010,15 @@ body:has([aria-modal="true"][data-shortcut-modal="settings"]) :is(.dsh-clarify-p
             inject: (sessionId) => ({ sessionId }),
           }, render));
         } catch (error) {
-          console.error('[dsh-clarify] ' + id + ' registration failed', error);
+          console.error('[dsh-clarify-together] ' + id + ' registration failed', error);
           return () => {};
         }
-      }, 'dsh-clarify: ' + id);
+      }, 'dsh-clarify-together: ' + id);
     }
 
     return {
       inject: ['slots', 'locale'],
-      __test: { computeGeometry },
+      __test: { computeGeometry, readDraft, returnFocus },
       apply(ctx) {
         ctx.effect(() => {
           if (typeof document === 'undefined') return undefined;
@@ -826,25 +1028,29 @@ body:has([aria-modal="true"][data-shortcut-modal="settings"]) :is(.dsh-clarify-p
           style.textContent = CSS;
           document.head.appendChild(style);
           return () => style.remove();
-        }, 'dsh-clarify: styles');
+        }, 'dsh-clarify-together: styles');
 
         if (ctx.locale !== undefined) {
-          ctx.effect(() => ctx.locale.register(NS, dictionaries), 'dsh-clarify: locale');
+          ctx.effect(() => ctx.locale.register(NS, dictionaries), 'dsh-clarify-together: locale');
           try {
-            t = ctx.locale.bind(NS);
+            const translate = ctx.locale.bind(NS);
+            t = (key, params) => {
+              const value = translate(key, params);
+              return value && value !== key ? value : fallback(key, params);
+            };
             if (ctx.locale.subscribe && ctx.locale.getSnapshot) {
               subscribeLocale = (onChange) => ctx.locale.subscribe(onChange);
               localeSnapshot = () => ctx.locale.getSnapshot().active;
             }
           } catch (error) {
-            console.error('[dsh-clarify] locale bind failed; using built-in English copy', error);
+            console.error('[dsh-clarify-together] locale bind failed; using built-in English copy', error);
           }
         }
         if (ctx.slots === undefined) {
-          console.error('[dsh-clarify] no slots service; composer entries not registered');
+          console.error('[dsh-clarify-together] no slots service; composer entries not registered');
           return;
         }
-        registerEntry(ctx, 'conversation.input.right', 'dsh-clarify-button', 41,
+        registerEntry(ctx, 'conversation.input.right', 'dsh-clarify-together-button', 41,
           (props) => h(ClarifyButton, props));
       },
     };

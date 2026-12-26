@@ -18,7 +18,7 @@ import {
   validateAnswers,
 } from '../index.js';
 
-const API = '/dsh-clarify/api/clarify';
+const API = '/dsh-clarify-together/api/clarify';
 
 function fakeResponse() {
   const res = new EventEmitter();
@@ -128,7 +128,7 @@ const constraints = {
 
 test('bundle exports and registers one POST endpoint', () => {
   const harness = makeHarness();
-  assert.equal(name, 'dsh-clarify');
+  assert.equal(name, 'dsh-clarify-together');
   assert.deepEqual(inject, ['llm', 'webServer']);
   assert.equal(harness.registeredPath, API);
   assert.equal(typeof harness.handler, 'function');

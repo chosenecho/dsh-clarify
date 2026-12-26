@@ -1,8 +1,8 @@
 {
-  "name": "dsh-clarify",
-  "version": "1.2.2",
+  "name": "dsh-clarify-together",
+  "version": "2.0.0",
   "type": "module",
-  "description": "Answer a few questions in DeepSeek Harness, review the revised draft, and send it when ready.",
+  "description": "Clarify Together helps you answer key questions in DeepSeek Harness, review the revised draft, and send it when ready.",
   "license": "MIT",
   "exports": {
     ".": "./index.js",
@@ -17,8 +17,8 @@
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
-    "README.md",
-    "README.en.md",
+    "./README.md",
+    "./README.en.md",
     "docs/images/*.png",
     "docs/I18N.md",
     "CHANGELOG.md"
@@ -27,6 +27,8 @@
     "dsh": ">=0.3.0-rc.1 <=0.3.0-rc.5"
   },
   "scripts": {
+    "regression": "python -B tests/regression/run.py",
+    "baseline:update": "python -B tests/regression/run.py --update",
     "build": "node scripts/build.mjs",
     "check:i18n": "node scripts/check-i18n.mjs",
     "prepack": "npm run check:i18n",

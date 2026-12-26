@@ -33,7 +33,7 @@ test('bundle registers every catalog without fetching resources', () => {
   definition.factory(() => ({})).apply({
     effect: fn => fn(),
     slots: { inject: (_, fn) => fn(), register() {} },
-    locale: { register(ns, dicts) { assert.equal(ns, 'dsh-clarify'); registered = dicts; }, bind: () => () => '' },
+    locale: { register(ns, dicts) { assert.equal(ns, 'dsh-clarify-together'); registered = dicts; }, bind: () => () => '' },
   });
   assert.deepEqual(JSON.parse(JSON.stringify(registered)), loadResources());
 });

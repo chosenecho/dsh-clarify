@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.0.0] - 2026-12-26 · 一起说清 / Clarify Together
+
+- Source package, bundle, API and locale namespace now use `dsh-clarify-together`. Disable and uninstall the previous `dsh-clarify` package before installing this release.
+- Added revision-checked updates and one-time restore, protected native quotes and attachments, and a copy fallback. Expanded composer activities cancel clarification.
+- Updated the compact question list, keyboard handling, focus and eight locales. Kept the existing DSH compatibility range.
+
 ## [1.2.2] - 2026-12-26
 
 ### Changed

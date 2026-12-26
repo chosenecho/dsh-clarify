@@ -6,3 +6,4 @@ coverage/
 prototype/
 docs/DEVELOPMENT_PLAN.md
 docs/MULTIPLE_SELECT_FIX_PLAN.md
+/.regression/

@@ -139,7 +139,7 @@ function createClient(language = 'zh') {
   };
   vm.runInNewContext(CLIENT_SOURCE, sandbox, { filename: 'client.js' });
   assert.ok(definition, 'bundle registered with the module loader');
-  assert.equal(definition.id, 'dsh-clarify');
+  assert.equal(definition.id, 'dsh-clarify-together');
   const module = definition.factory((id) => {
     assert.equal(id, 'react');
     return React;
@@ -173,22 +173,27 @@ function createClient(language = 'zh') {
     },
   };
   module.apply(ctx);
-  const buttonSlot = slots.find((slot) => slot.options.id === 'dsh-clarify-button');
+  const buttonSlot = slots.find((slot) => slot.options.id === 'dsh-clarify-together-button');
   assert.ok(buttonSlot, 'button slot registered');
 
   let draft = '';
+  let draftRev = 0;
   const setDraftCalls = [];
   const inputActions = {
-    setDraft(text) {
+    captureInsertion: () => ({ draftRev }),
+    insertText(text, span) {
+      assert.equal(span.draftRev, draftRev);
       setDraftCalls.push(text);
-      draft = text;
+      draft = draft.slice(0, span.start) + text + draft.slice(span.end);
+      draftRev++;
+      return true;
     },
   };
   function renderButton() {
     const injected = typeof buttonSlot.options.inject === 'function' ? buttonSlot.options.inject('s1') : {};
     const props = Object.assign({
       sessionId: 's1',
-      useInput: (selector) => selector({ draft }),
+      useInput: (selector) => selector({ draft, draftRev, phase: 'plain', attachmentIds: [], occurrences: [] }),
       inputActions,
     }, injected);
     return expand(buttonSlot.render(props), React);
@@ -199,7 +204,7 @@ function createClient(language = 'zh') {
     localeRegistrations,
     get draft() { return draft; },
     setLanguage(id) { language = id; },
-    setDraftDirectly(text) { draft = text; },
+    setDraftDirectly(text) { draftRev++; draft = text; },
     setDraftCalls,
     setFetch(fn) { fetchImpl = fn; },
     renderButton,
@@ -285,15 +290,15 @@ test('client registers one composer entry and localized wording', () => {
   const client = createClient();
   assert.equal(client.slots.length, 1);
   const button = client.slots[0];
-  assert.equal(button.options.id, 'dsh-clarify-button');
+  assert.equal(button.options.id, 'dsh-clarify-together-button');
   assert.equal(button.options.name, 'conversation.input.right');
   assert.equal(button.options.order, 41);
-  assert.equal(button.options.locale, 'dsh-clarify');
+  assert.equal(button.options.locale, 'dsh-clarify-together');
   const injected = button.options.inject('s1');
   assert.equal(injected.sessionId, 's1');
   assert.deepEqual(Object.keys(injected), ['sessionId']);
   assert.equal(client.localeRegistrations.length, 1);
-  assert.equal(client.localeRegistrations[0].ns, 'dsh-clarify');
+  assert.equal(client.localeRegistrations[0].ns, 'dsh-clarify-together');
   assert.equal(client.localeRegistrations[0].dicts.zh.button, '澄清');
   assert.equal(client.localeRegistrations[0].dicts.en.button, 'Clarify');
   assert.equal('popoverTitle' in client.localeRegistrations[0].dicts.zh, true);
@@ -307,14 +312,14 @@ test('floating geometry centers the window on the button, clamps to the viewport
   assert.equal(centered.width, 280);
   assert.equal(centered.left, 510);
   assert.equal(centered.arrowLeft, 140);
-  assert.equal(centered.bottom, 109);
-  assert.equal(centered.maxHeight, 681);
+  assert.equal(centered.bottom, 112);
+  assert.equal(centered.maxHeight, 678);
   const rightEdge = place({ left: 1200, right: 1300, width: 100, top: 700 }, 1280, 800);
-  assert.equal(rightEdge.left, 992);
-  assert.equal(rightEdge.arrowLeft, 258);
+  assert.equal(rightEdge.left, 990);
+  assert.equal(rightEdge.arrowLeft, 260);
   const leftEdge = place({ left: 4, right: 104, width: 100, top: 700 }, 1280, 800);
-  assert.equal(leftEdge.left, 8);
-  assert.equal(leftEdge.arrowLeft, 46); // 54 - 8, still at the button center
+  assert.equal(leftEdge.left, 10);
+  assert.equal(leftEdge.arrowLeft, 44); // 54 - 10, still at the button center
   // The old portal transparency bug was caused by relying on --dsw-specific-menu outside the composer.
   assert.doesNotMatch(CLIENT_SOURCE, /--dsw-specific-menu/);
   assert.match(CLIENT_SOURCE, /getComputedStyle/);
@@ -325,9 +330,9 @@ test('floating geometry centers the window on the button, clamps to the viewport
   // the button caps the natural height, including on short viewports.
   for (const viewport of [240, 280, 288, 320, 1280]) {
     const geometry = place({ left: viewport - 64, width: 48, top: 206 }, viewport, 320);
-    assert.equal(geometry.width, Math.min(280, viewport));
+    assert.equal(geometry.width, Math.min(280, viewport - 20));
     assert.ok(geometry.left >= 0 && geometry.left + geometry.width <= viewport);
-    assert.equal(geometry.maxHeight, 187);
+    assert.equal(geometry.maxHeight, 184);
     assert.equal(geometry.bottom + geometry.maxHeight, 310);
   }
   assert.match(CLIENT_SOURCE, /\.dsh-clarify-popover\{height:auto;/);
@@ -415,16 +420,16 @@ test('analyzing: small floating dialog with spinner and Cancel; Cancel aborts th
   assert.equal(findAll(popover, hasClass('dsh-clarify-arrow')).length, 1);
   assert.equal(findAll(popover, hasClass('dsh-clarify-spin')).length, 1);
   assert.equal(findAll(popover, hasClass('dsh-clarify-pop-title')).length, 0);
-  assert.equal(textOf(findOne(popover, hasClass('dsh-clarify-busy-text'))), '正在分析你的需求…');
+  assert.equal(textOf(findOne(popover, hasClass('dsh-clarify-busy-text'))), '正在分析');
   const dismiss = findOne(popover, hasClass('dsh-clarify-x'));
-  assert.equal(dismiss.props['aria-label'], '取消');
+  assert.equal(dismiss.props['aria-label'], '关闭');
   let button = buttonOf(client);
   assert.equal(button.props.disabled, true);
-  assert.equal(textOf(button), '分析中…');
+  assert.equal(textOf(button), '澄清');
   assert.equal(button.props['aria-busy'], true);
-  assert.equal(textOf(findOne(treeOf(client), hasClass('dsh-clarify-sr'))), '正在分析需求…');
+  assert.equal(textOf(findOne(treeOf(client), hasClass('dsh-clarify-sr'))), '正在分析');
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].url, '/dsh-clarify/api/clarify');
+  assert.equal(calls[0].url, '/dsh-clarify-together/api/clarify');
   assert.equal(calls[0].init.method, 'POST');
   assert.deepEqual(JSON.parse(calls[0].init.body), { sessionId: 's1', draft: original });
 
@@ -457,7 +462,7 @@ test('enough: only an analysis request; shows the tiny “无需修改” bubble
   assert.equal(findAll(tree, hasClass('dsh-clarify-popover')).length, 0);
   assert.equal(findAll(tree, hasClass('dsh-clarify-toast')).length, 0);
   const mini = findOne(tree, hasClass('dsh-clarify-mini'));
-  assert.equal(textOf(mini), '无需修改');
+  assert.equal(textOf(mini), '已经说清楚了');
   assert.equal(mini.props.role, 'status');
   assert.equal(mini.props['aria-live'], 'polite');
   assert.equal(findAll(mini, hasClass('dsh-clarify-arrow')).length, 1);
@@ -504,7 +509,7 @@ test('main wizard flow with real responses: one question at a time, Next/Back, O
   // Step 1 / 3, only one question visible, floating dialog markup.
   let popover = popoverOf(client);
   assert.equal(popover.props['data-phase'], 'open');
-  assert.equal(popover.props['aria-label'], '澄清需求');
+  assert.equal(popover.props['aria-label'], '一起说清');
   assert.equal(findAll(popover, hasClass('dsh-clarify-arrow')).length, 1);
   assert.equal(findAll(popover, hasClass('dsh-clarify-qtext')).length, 1);
   assert.equal(textOf(findOne(popover, hasClass('dsh-clarify-progress'))), '1 / 3');
@@ -513,8 +518,8 @@ test('main wizard flow with real responses: one question at a time, Next/Back, O
   let options = optionInputs(client);
   assert.equal(options.length, 3);
   assert.ok(options.every((input) => input.props.type === 'radio' && input.props.checked === false));
-  assert.equal(options[0].props.autoFocus, true);
-  assert.equal(otherInputOf(client).props.placeholder, '其他，自己填写');
+  assert.equal(options[0].props.checked, false);
+  assert.equal(otherInputOf(client).props.placeholder, '其他');
   assert.equal(otherInputOf(client).props['aria-label'], '第 1 题的其他回答');
   assert.equal(otherInputOf(client).props.maxLength, 500);
   assert.equal(otherInputOf(client).type, 'textarea');
@@ -532,7 +537,7 @@ test('main wizard flow with real responses: one question at a time, Next/Back, O
   let button = buttonOf(client);
   assert.equal(button.props.disabled, true);
   assert.equal(button.props['aria-expanded'], 'true');
-  assert.equal(textOf(findOne(treeOf(client), hasClass('dsh-clarify-sr'))), '第 1 题，共 3 题。');
+  assert.equal(textOf(findOne(treeOf(client), hasClass('dsh-clarify-sr'))), '第 1 题，共 3 题。 ' + audience.question);
 
   // Q1 single choice + Other mutual exclusion.
   options[0].props.onChange();
@@ -557,7 +562,7 @@ test('main wizard flow with real responses: one question at a time, Next/Back, O
   assert.equal(textOf(findOne(popoverOf(client), hasClass('dsh-clarify-progress'))), '2 / 3');
   assert.equal(backButtonOf(client).length, 1);
   assert.equal(textOf(backButtonOf(client)[0]), '上一题');
-  assert.equal(textOf(findOne(treeOf(client), hasClass('dsh-clarify-sr'))), '第 2 题，共 3 题。');
+  assert.equal(textOf(findOne(treeOf(client), hasClass('dsh-clarify-sr'))), '第 2 题，共 3 题。 ' + deliverable.question);
   optionInputs(client)[0].props.onChange();
   assert.equal(optionInputs(client)[0].props.checked, true);
   backButtonOf(client)[0].props.onClick();
@@ -585,7 +590,7 @@ test('main wizard flow with real responses: one question at a time, Next/Back, O
   assert.equal(options[1].props.checked, true);
   assert.equal(otherInputOf(client).props.value, '不要改后端接口');
   assert.equal(backButtonOf(client).length, 1);
-  assert.equal(textOf(primaryOf(client)), '完成');
+  assert.equal(textOf(primaryOf(client)), '更新草稿');
   assert.equal(primaryOf(client).props.disabled, false);
 
   // Finish replaces the form with a compact, cancellable progress row.
@@ -597,11 +602,11 @@ test('main wizard flow with real responses: one question at a time, Next/Back, O
   assert.equal(findAll(popover, hasClass('dsh-clarify-primary')).length, 0);
   assert.equal(backButtonOf(client).length, 0);
   assert.equal(findAll(popover, hasClass('dsh-clarify-spin')).length, 1);
-  assert.equal(findOne(popover, hasClass('dsh-clarify-x')).props['aria-label'], '取消');
+  assert.equal(findOne(popover, hasClass('dsh-clarify-x')).props['aria-label'], '关闭');
   button = buttonOf(client);
   assert.equal(button.props.disabled, true);
-  assert.equal(textOf(button), '生成中…');
-  assert.equal(textOf(findOne(treeOf(client), hasClass('dsh-clarify-sr'))), '正在根据你的回答生成提示词。');
+  assert.equal(textOf(button), '澄清');
+  assert.equal(textOf(findOne(treeOf(client), hasClass('dsh-clarify-sr'))), '正在更新草稿');
 
   await waitFor(() => client.draft === finalText, 'final clarified draft');
   assert.equal(fetch.calls.length, 2);
@@ -622,7 +627,7 @@ test('main wizard flow with real responses: one question at a time, Next/Back, O
   assert.equal(findAll(tree, hasClass('dsh-clarify-toast')).length, 0);
   assert.equal(textOf(findOne(tree, hasClass('dsh-clarify-sr'))), '');
   const revert = findOne(tree, hasClass('dsh-clarify-link'));
-  assert.equal(textOf(revert), '撤回原稿');
+  assert.equal(textOf(revert), '恢复原稿');
   assert.equal(textOf(findOne(tree, hasClass('dsh-clarify-btn'))), '澄清');
   assert.equal(findOne(tree, hasClass('dsh-clarify-btn')).props.disabled, false);
 
@@ -648,7 +653,7 @@ test('skipping questions: Next works on blank questions, Finish is disabled unti
   await waitFor(() => hasPopover(client) && popoverOf(client).props['data-phase'] === 'open', 'question popover');
   primaryOf(client).props.onClick(); // skip Q1
   assert.equal(questionTextOf(client), deliverable.question);
-  assert.equal(textOf(primaryOf(client)), '完成');
+  assert.equal(textOf(primaryOf(client)), '更新草稿');
   assert.equal(primaryOf(client).props.disabled, true);
   assert.equal(primaryOf(client).props.title, '至少回答一题');
   assert.equal(fetch.calls.length, 1);
@@ -662,7 +667,6 @@ test('skipping questions: Next works on blank questions, Finish is disabled unti
   await waitFor(() => client.draft === finalText, 'merged draft');
   assert.equal(fetch.calls.length, 2);
   assert.deepEqual(fetch.calls[1].body.answers, [
-    { question: audience.question, multiple: false, selected: [], other: '' },
     { question: deliverable.question, multiple: false, selected: [], other: '只要代码' },
   ]);
 });
@@ -781,7 +785,7 @@ test('generation failure: dialog stays, answers are kept, error is readable; Bac
   assert.equal(textOf(primaryOf(client)), '下一题');
   primaryOf(client).props.onClick();
   assert.equal(questionTextOf(client), constraints.question);
-  assert.equal(textOf(primaryOf(client)), '完成');
+  assert.equal(textOf(primaryOf(client)), '更新草稿');
   // Retry submits the same answers again.
   primaryOf(client).props.onClick();
   await waitFor(() => client.draft === finalText, 'retry result');
@@ -789,7 +793,7 @@ test('generation failure: dialog stays, answers are kept, error is readable; Bac
   assert.deepEqual(fetch.calls[1].body, fetch.calls[2].body);
   assert.deepEqual(client.setDraftCalls, [finalText]);
   assert.equal(findAll(treeOf(client), hasClass('dsh-clarify-toast')).length, 0);
-  assert.equal(textOf(findOne(treeOf(client), hasClass('dsh-clarify-link'))), '撤回原稿');
+  assert.equal(textOf(findOne(treeOf(client), hasClass('dsh-clarify-link'))), '恢复原稿');
 });
 
 test('analysis error leaves the draft untouched and shows a readable floating alert', async () => {
@@ -975,7 +979,7 @@ test('manual edits after a successful result hide Revert, and the button can sta
   assert.equal(findAll(tree, hasClass('dsh-clarify-link')).length, 0);
   assert.equal(findOne(tree, hasClass('dsh-clarify-btn')).props.disabled, false);
   findOne(tree, hasClass('dsh-clarify-btn')).props.onClick();
-  await waitFor(() => findAll(treeOf(client), hasClass('dsh-clarify-mini')).some((node) => textOf(node) === '无需修改'), 'enough mini bubble after new analysis');
+  await waitFor(() => findAll(treeOf(client), hasClass('dsh-clarify-mini')).some((node) => textOf(node) === '已经说清楚了'), 'enough mini bubble after new analysis');
   assert.equal(findAll(treeOf(client), hasClass('dsh-clarify-toast')).length, 0);
   assert.equal(fetch.calls.length, 3);
   assert.deepEqual(fetch.calls[2].body, { sessionId: 's1', draft: '手动改过的草稿' });
