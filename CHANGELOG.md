@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.1] - 2026-12-26
+
+### Changed
+
+- Find Clarify by its new question-and-check icon in the Harness catalog.
+- The eight localized descriptions and both guides now explain how to review the revised draft. The guides include an example, installation steps and details about what goes to your model.
+
 ## [1.2.0] - 2026-12-26
 
 ### Added
@@ -16,4 +23,5 @@
 
 - The clarification popover no longer blocks the language menu in Harness settings.
 
+[1.2.1]: https://github.com/chosenecho/dsh-clarify/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/ChosenEcho/dsh-clarify/releases/tag/v1.2.0

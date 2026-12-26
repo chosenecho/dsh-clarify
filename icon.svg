@@ -1,15 +1,21 @@
-<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <!-- Original "choice bubble": a speech bubble holding two option rows; the first is selected. -->
-  <rect x="4" y="6" width="28" height="21" rx="7" fill="url(#dshClarifyChoiceBg)"/>
-  <path d="M11.5 25.8 9.3 32.1c-.3.9.7 1.6 1.5 1.1l8-5.6z" fill="url(#dshClarifyChoiceBg)"/>
-  <circle cx="12" cy="12.6" r="2.3" fill="#FFFFFF"/>
-  <path d="M17 12.6h10" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/>
-  <circle cx="12" cy="18.6" r="2.1" stroke="#FFFFFF" stroke-opacity="0.7" stroke-width="1.4"/>
-  <path d="M17 18.6h7" stroke="#FFFFFF" stroke-opacity="0.65" stroke-width="2.4" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96" fill="none">
+  <title>澄清需求 · Clarify request</title>
   <defs>
-    <linearGradient id="dshClarifyChoiceBg" x1="12" y1="6" x2="24" y2="33" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#5B9BFF"/>
-      <stop offset="1" stop-color="#2E59D9"/>
+    <linearGradient id="clarifyInk" x1="14" y1="12" x2="80" y2="85" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#5053FF"/>
+      <stop offset="1" stop-color="#465CFF"/>
+    </linearGradient>
+    <linearGradient id="clarifyYes" x1="54" y1="68" x2="77" y2="51" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#00E3A9"/>
+      <stop offset="1" stop-color="#00CABE"/>
     </linearGradient>
   </defs>
+  <g stroke="url(#clarifyInk)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M65 29C61 17 50 10 36 10 19 10 7 21 7 36c0 8 4 15 11 20l-3 13 15-8 4 1"/>
+    <path d="M26 29c.8-5 5-8 10-8 5.5 0 9 3.4 9 8 0 8-10 7-10 14" stroke-width="4.6"/>
+    <circle cx="35" cy="51" r="2.7" stroke="none" fill="#4C57FF"/>
+    <path d="M89 59c0-12-10-22-24-22S41 47 41 59s10 22 24 22c2 0 4-.2 6-.7L84 87l-2.6-11.8C86 71 89 66 89 59Z"/>
+    <path d="m54 59 7.5 7.5L76 52" stroke="url(#clarifyYes)" stroke-width="5"/>
+    <path d="m73 20 3.5-8m4 15 8-4" stroke="#FF7863"/>
+  </g>
 </svg>

@@ -1,8 +1,8 @@
 {
   "name": "dsh-clarify",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "type": "module",
-  "description": "Clarify a draft in DeepSeek Harness with short, optional questions before sending.",
+  "description": "Answer a few questions in DeepSeek Harness, review the revised draft, and send it when ready.",
   "license": "MIT",
   "exports": {
     ".": "./index.js",
@@ -18,7 +18,10 @@
     "locale/*.json",
     "icon.svg",
     "README.md",
-    "README.en.md"
+    "README.en.md",
+    "docs/images/*.png",
+    "docs/I18N.md",
+    "CHANGELOG.md"
   ],
   "engines": {
     "dsh": "^0.3.0-rc.4"
