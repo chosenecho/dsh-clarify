@@ -1,57 +1,101 @@
-<p align="center"><img src="icon.svg" width="88" alt="Two speech bubbles with a question mark and a check mark"></p>
+<p align="center"><img src="icon.svg" alt="Two speech bubbles with a question mark and a check mark" width="88"></p>
 
-# Clarify Together
+<a id="clarify-together"></a>
 
-[中文](README.md) · [Latest release](https://github.com/chosenecho/dsh-clarify/releases/latest) · [Changelog](CHANGELOG.md)
+# 一起说清 · Clarify Together
 
-Write a rough draft in DeepSeek Harness and select **Clarify** beside the composer. Your model asks a few questions about details that could change the outcome. Review the updated draft, edit it or revert it. **You decide when to send it.**
+Answer a few questions in DeepSeek Harness and let AI add the details you confirm to your draft for you to review and send.
 
-## Try it
+[Try Together](https://github.com/ChosenEcho/try-together) · [Installation guide (中文)](https://github.com/ChosenEcho/try-together/blob/main/document/install.md) · [Data and privacy (中文)](https://github.com/ChosenEcho/try-together/blob/main/document/privacy.md) · [FAQ](#faq) · [Report an issue](https://github.com/ChosenEcho/try-together/issues/new/choose) · [简体中文](README.md)
 
-Start with “Design the home screen for an expense tracker.” Choose quick entry and transaction search, add a note about local storage, then ask for an interactive prototype. Select **Update draft**. Your draft might read like this.
+<a id="try-it"></a>
 
-> Design an interactive web prototype for an expense tracker’s home screen. Let me quickly record an expense and search transactions. Store the data locally.
+## Try it once
 
-If the model already has enough information, the plugin shows **Already clear** and leaves the draft untouched.
+1. Type “Design the home screen for an expense tracker.” Before sending, select **Clarify** beside the composer.
+2. If asked about features, choose quick entry and transaction search. Under **Additional details**, enter “Store data locally only.” If asked what to deliver, choose an interactive web prototype.
+3. Select **Update draft** on the last question. Review the new text in the composer before sending it.
 
-## Installation and upgrades
+> Design an interactive web prototype for an expense tracker’s home screen. Let me quickly record an expense and search transactions. Store data locally only.
 
-Starting with 2.0.0, install `dsh-clarify-together`. The old Clarify request package (`dsh-clarify`) will not upgrade automatically. Disable and uninstall it and any local copies before installing Clarify Together.
+Questions and wording vary with your draft, recent conversation and model. These Chinese screenshots show **an earlier version**. The final button labeled 完成 (Finish) is now **Update draft**.
 
-The current source supports DeepSeek Harness `0.3.0-rc.1` through `0.3.0-rc.5`.
+<p>
+  <img src="docs/images/choices.png" alt="Quick entry and transaction search selected with a note about local storage" width="300">
+  <img src="docs/images/finish.png" alt="Earlier version showing the interactive web prototype option and Finish button" width="300">
+</p>
 
-1. Enable **Custom plugin indexes** under **Experimental plugins** in Harness.
-2. Open **Plugins → Discover → Add index source** and paste the URL below.
-3. Search for **Clarify Together** and install `dsh-clarify-together`. If you already use the Try Together index, go straight to search.
+<a id="installation-and-upgrades"></a>
+
+## Install and upgrade
+
+The plugin runs in the DeepSeek Harness web conversation interface. The current source declares support for `0.3.0-rc.1` through `0.3.0-rc.5`, inclusive.
+
+**Migrating from Clarify request?** Disable and uninstall `dsh-clarify` and any local copies such as `@local/dsh-clarify` first. The package name changed to `dsh-clarify-together` in 2.0.0. The old package will not upgrade automatically. Running both can cause duplicate buttons.
+
+1. Enable **Custom plugin indexes** under **Experimental plugins**.
+2. Open **Plugins → Discover → Add index source** and paste the Try Together URL below. If you already have this index, go straight to search.
+3. Search for **Clarify Together**, verify the package name `dsh-clarify-together` and install it. If that package is already installed, check for updates in the plugin manager and apply the update. Restart Harness after installing or upgrading.
 
 ```text
 https://chosenecho.github.io/dsh-plugin-index/index.json
 ```
 
-[GitHub Releases](https://github.com/chosenecho/dsh-clarify/releases/latest) also provides a `.tgz` package and `SHA256SUMS.txt`. Disable any local `@local/dsh-clarify` copy first to avoid duplicate buttons and routes.
+For manual installation, download the `.tgz` from [GitHub Releases](https://github.com/ChosenEcho/dsh-clarify/releases/latest) and verify it against the same release’s `SHA256SUMS.txt`.
 
-## Answer at your own pace
+<a id="answer-at-your-own-pace"></a>
 
-- Each round has up to four questions with two to four options each. Nothing is preselected. Skip any question and answer at least one to finish.
-- A custom answer replaces a single choice. For **Select all that apply** questions, combine multiple options with your own text.
-- Use **Previous** to revise an answer. Close the popover or press `Esc` to cancel. Editing your draft also stops clarification. Switching conversations or reloading clears pending answers.
-- If generation fails, retry with your answers intact. After a successful rewrite, use **Restore draft** before editing to restore the original draft.
+## How to use it
 
-## References, attachments and dictation
+- **Before you start**, finish dictating. Editable request text is limited to 8,000 characters. Commands starting with `/` are excluded.
+- **Answer up to four questions** with two to four options each. Nothing is preselected. On single-choice questions, typing in **Other** replaces your selection. On **Select all that apply** questions, combine several options with your own text. Custom text is limited to 500 characters per question.
+- **Skip or revise** with **Next** or **Previous**. Answer at least one question to update the draft. If generation fails, retry with your answers intact.
+- **Cancel** with × or `Esc`. Editing the draft stops the round so a pending result cannot overwrite your changes.
 
-Finish dictating before selecting **Clarify**. Updates and restores preserve native quotes, references and attachment order. If references split the request across multiple ranges, use **Copy suggestion**. The draft stays intact. A rejected write shows an error. Restore works once, until you edit, send, switch conversations, start dictating or begin another round.
+<a id="references-attachments-and-dictation"></a>
 
-## Languages and data
+Updates and restores replace only the request text, preserving native quotes, references and attachment order. Select **Restore draft** before editing to undo a rewrite once. Editing, sending, switching conversations, reloading, starting dictation or starting another round clears that option.
 
-Choose a language in **Settings → General → Language**. The plugin follows Harness in Chinese, English, Japanese, Spanish, French, German, Russian and Brazilian Portuguese. Changing the interface language preserves your progress. The model is asked to follow the language of your draft.
+The interface follows **Settings → General → Language** and supports Chinese, English, Japanese, Spanish, French, German, Russian and Brazilian Portuguese. Switching languages preserves progress and leaves existing questions and answers in their original language. The plugin asks the model to use the language of your draft.
 
-**Clarify** sends the editable request text (excluding native quotes, reference chips and attachments) and excerpts from up to six recent user and assistant messages to the model selected in Harness. **Update draft** also sends the questions you answered and your answers. The plugin does not read workspace files, search the web or invoke tools. If you use a remote model, check what you share with its provider.
+<a id="languages-and-data"></a>
 
-Drafts can contain up to 8,000 characters, with 500 characters per custom answer. Slash commands are excluded.
+## Data and privacy
 
-## Development
+| When the model runs | What the model selected in Harness receives |
+| --- | --- |
+| Select **Clarify** | Editable request text from the draft, plus excerpts from up to six recent visible messages in this conversation. User and assistant messages count together. The draft is separate. If the question format cannot be parsed, one more request includes the previous output and parsing errors. |
+| Select **Update draft** or retry generation | The original request, freshly retrieved conversation excerpts and the questions you answered, including your selections and custom text. Skipped questions are omitted. |
 
-Edit `src/client.js` and `src/i18n/`. The build generates `client.js`. Plugin titles and descriptions live in `locale/`. The release package includes the built client and needs no additional runtime dependencies.
+Native quotes, reference chips and attachment contents in the draft are excluded. Text you paste or that appears in recent messages may still reach the model. The plugin does not read workspace files, search the web or invoke tools.
+
+The client keeps answers and the original text for restoration in memory per conversation. Switching conversations or reloading clears them. Harness manages the updated draft. Before using a remote model, check that you can share both the draft and recent conversation with the provider. Canceling cannot retract a request already sent or guarantee that the provider stops processing it immediately.
+
+<a id="uninstalling-and-rolling-back"></a>
+
+## Uninstall and roll back
+
+If you need the original text, select **Restore draft** first. Save any text you want to keep. Disable and uninstall `dsh-clarify-together` in the plugin manager, then restart Harness. Uninstalling does not undo draft changes or erase data already received by a model provider.
+
+To roll back, uninstall the current package first. Choose a [previous release](https://github.com/ChosenEcho/dsh-clarify/releases) compatible with your Harness version, verify the package, install it and restart Harness. Versions 1.x use `dsh-clarify`.
+
+## FAQ
+
+**Why didn’t I get any questions?** **Already clear** means the model found enough information and left your draft untouched. If the button is unavailable, make sure the composer contains editable request text and dictation has finished.
+
+**Why do I only see Copy suggestion?** If references split your request into multiple ranges or Harness rejects the write, the plugin leaves the draft intact. Copy the suggestion and paste it where you want it. If clipboard access fails, you can copy the text manually.
+
+**Why is Restore draft missing?** A rewrite must change the text and pass a draft revision check. There is nothing to restore if the text stayed the same or you only copied a suggestion. Reordering attachments also invalidates the restore option.
+
+When you [report an issue](https://github.com/ChosenEcho/try-together/issues/new/choose), include Clarify Together, the Harness and plugin versions, steps to reproduce and the message you saw. Use a sanitized example in place of private conversations.
+
+<a id="development"></a>
+
+## Development and maintenance
+
+[Developer docs (Chinese)](https://github.com/ChosenEcho/dsh-clarify/blob/main/docs/README.md) · [Localization guide](docs/I18N.md) · [Changelog](CHANGELOG.md) · [MIT License](LICENSE)
+
+The server entry point is `index.js`. Edit `src/client.js` and `src/i18n/`, then build to generate the root `client.js`. Plugin titles and descriptions live in `locale/`. The release package includes the built client and needs no additional runtime dependencies.
 
 ```sh
 npm run build
@@ -59,6 +103,4 @@ npm run check:i18n
 npm test
 ```
 
-Run `npm run regression` in a Git checkout for the full L0–L2 suite. It requires Python 3.12 and PyYAML. See the [testing guide](https://github.com/ChosenEcho/dsh-clarify/blob/main/docs/testing.md).
-
-[Developer docs (Chinese)](https://github.com/ChosenEcho/dsh-clarify/blob/main/docs/README.md) · [Report an issue](https://github.com/chosenecho/dsh-clarify/issues) · [MIT License](LICENSE)
+Run `npm run regression` at the root of a Git checkout for the L0–L2 suite. It requires Python 3.12 and PyYAML. See the [testing guide](https://github.com/ChosenEcho/dsh-clarify/blob/main/docs/testing.md).
