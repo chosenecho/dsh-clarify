@@ -5,6 +5,11 @@
 - Target DSH `0.4.0-alpha.2` and read the public model selection projection with the existing route priority.
 - Require a live composer revision before updating or restoring a draft.
 
+## [2.0.1] - 2026-12-27 · 一起说清 / Clarify Together
+
+- The new icon shows two speech bubbles and a green check mark. It stays the same in light and dark themes.
+- Updated the visual guidelines and the installation links in the README.
+
 ## [2.0.0] - 2026-12-26 · 一起说清 / Clarify Together
 
 - Source package, bundle, API and locale namespace now use `dsh-clarify-together`. Disable and uninstall the previous `dsh-clarify` package before installing this release.

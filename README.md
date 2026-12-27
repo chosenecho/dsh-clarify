@@ -24,16 +24,18 @@
 
 ## 安装与升级
 
+正式版参考 · [复制安装源地址](https://chosenecho.github.io/try-together-index/) · [让 AI 用命令行安装](https://github.com/ChosenEcho/try-together/blob/main/document/install-ai.md)
+
 适用于 DeepSeek Harness Web 对话界面。本分支仅支持 `0.4.0-alpha.2`。从源码安装时，在本仓根目录运行 `npm run build` 和 `npm pack`，再通过宿主安装生成的 `.tgz`。使用以下索引或发行包前，请核对包内 `engines.dsh` 与宿主版本是否一致。
 
 **从「澄清需求」迁移**时，请先停用并卸载旧包 `dsh-clarify` 和本地副本（如 `@local/dsh-clarify`）。从 2.0.0 起包名改为 `dsh-clarify-together`，旧包不会自动升级。请勿并装，以免出现重复按钮。
 
-1. 在实验性插件设置中启用自定义插件索引。
+1. 在「插件 → 实验性插件」中打开「自定义插件索引」。
 2. 打开 **插件 → 发现 → 添加索引源**，粘贴下方系列索引地址。已有该索引可直接搜索。
 3. 搜索 **一起说清**，核对包名 `dsh-clarify-together` 后安装。已装同名包时，在「发现」里刷新，若显示「更新」即可升级。安装或升级后重启 Harness。
 
 ```text
-https://chosenecho.github.io/dsh-plugin-index/index.json
+https://chosenecho.github.io/try-together-index/index.json
 ```
 
 手动安装可从 [GitHub Releases](https://github.com/ChosenEcho/dsh-clarify/releases/latest) 下载对应版本的 `.tgz`，用同版 `SHA256SUMS.txt` 校验。

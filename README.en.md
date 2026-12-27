@@ -1,4 +1,4 @@
-<p align="center"><img src="icon.svg" alt="Two speech bubbles with a question mark and a check mark" width="88"></p>
+<p align="center"><img src="icon.svg" alt="Two speech bubbles with text lines and a check mark" width="88"></p>
 
 <a id="clarify-together"></a>
 
@@ -28,16 +28,18 @@ Questions and wording vary with your draft, recent conversation and model.
 
 ## Install and upgrade
 
+Stable releases · [Copy index URL](https://chosenecho.github.io/try-together-index/) · [AI installation guide (中文)](https://github.com/ChosenEcho/try-together/blob/main/document/install-ai.md)
+
 The plugin runs in the DeepSeek Harness web conversation interface. This branch targets only `0.4.0-alpha.2`. To install from source, run `npm run build` and `npm pack` in the repository root and install the resulting `.tgz` in Harness. Check the package’s `engines.dsh` before using the index or a release below.
 
 **Migrating from Clarify request?** Disable and uninstall `dsh-clarify` and any local copies such as `@local/dsh-clarify` first. The package name changed to `dsh-clarify-together` in 2.0.0. The old package will not upgrade automatically. Running both can cause duplicate buttons.
 
-1. Enable **Custom plugin indexes** under **Experimental plugins**.
+1. Enable **Custom plugin indexes** under **Plugins → Experimental plugins**.
 2. Open **Plugins → Discover → Add index source** and paste the Try Together URL below. If you already have this index, go straight to search.
 3. Search for **Clarify Together**, verify the package name `dsh-clarify-together` and install it. If that package is already installed, check for updates in the plugin manager and apply the update. Restart Harness after installing or upgrading.
 
 ```text
-https://chosenecho.github.io/dsh-plugin-index/index.json
+https://chosenecho.github.io/try-together-index/index.json
 ```
 
 For manual installation, download the `.tgz` from [GitHub Releases](https://github.com/ChosenEcho/dsh-clarify/releases/latest) and verify it against the same release’s `SHA256SUMS.txt`.
