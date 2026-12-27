@@ -1,6 +1,6 @@
 # 一起说清 · Clarify Together 开发文档
 
-**DSH 0.4.0-alpha.2**　澄清进度、恢复原稿与输入保护 · [需求与待办](PRD.md#dsh-04-适配与待办) · [适配设计](architecture.md#dsh-04-适配设计) · [专项验收](testing.md#dsh-04-专项验收)
+**DSH 0.4.0-rc.1 与 0.4.0-alpha.2**　澄清进度、恢复原稿与输入保护 · [需求与待办](PRD.md#dsh-04-适配与待办) · [适配设计](architecture.md#dsh-04-适配设计) · [专项验收](testing.md#dsh-04-专项验收)
 
 「一起试试」输入与表达插件，源码包名为 `dsh-clarify-together`。沿用原仓和独立构建。从 2.0.0 起使用新包名，旧包 `dsh-clarify` 的升级说明见使用说明。
 

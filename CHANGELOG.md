@@ -8,7 +8,7 @@
 
 - Distinguish questions awaiting an answer, answers being incorporated and a confirmed draft update in all eight languages. Return focus to the editor only while Clarify retains focus.
 
-- Target DSH `0.4.0-alpha.2` and read the public model selection projection with the existing route priority.
+- Support DSH `0.4.0-rc.1` and `0.4.0-alpha.2` and read the public model selection projection with the existing route priority.
 - Require a live composer revision before updating or restoring a draft.
 
 ## [2.0.1] - 2026-12-27 · 一起说清 / Clarify Together

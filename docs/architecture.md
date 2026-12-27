@@ -2,7 +2,7 @@
 
 ## DSH 接入
 
-- `package.json` 的 `engines.dsh` 精确指定 `0.4.0-alpha.2`，通过 `cordis.patch.yml` 加载 `dsh-clarify-together`。`index.js` 注入 `webServer` 和 `llm`，按需读取会话。
+- `package.json` 的 `engines.dsh` 限定为 `0.4.0-alpha.2 || 0.4.0-rc.1`，通过 `cordis.patch.yml` 加载 `dsh-clarify-together`。`index.js` 注入 `webServer` 和 `llm`，按需读取会话。
 - Web 客户端在 `conversation.input.right` 注册 `dsh-clarify-together-button`，从宿主取得会话、草稿和操作接口。源码为 `src/client.js`，构建将 `src/i18n/` 内联到根目录 `client.js`。`locale/` 单独提供插件名称和描述。
 
 ## 两次操作共用一个接口
@@ -22,7 +22,7 @@
 
 ## 编辑范围与写回
 
-以 DSH 0.4.0-alpha.2 为核对基准。右侧槽位提供 `useInput` 与 `inputActions`。草稿投影 `draft` 展开原生引用，`occurrences` 不含引文。浏览器只读同一 `[data-composer-card]` 内的 `[data-composer-input]`。按编辑器探测坐标把文件芯片和引文各计为一个 UTF-16 单元，忽略预览子树。纯文本按段落与换行还原。无法识别编辑器或不匹配时停止。活动区展开时普通控件祖先带有 `hidden`。宽窗下活动区可保持收起，因此同时检查同卡 `[data-slot="conversation.input.activity"] [aria-busy="true"]`。MutationObserver 监视属性和活动节点挂载，在接管时立即取消，结束后只恢复可用性。每次操作同步复核，避免观察器尚未执行时误写。
+以下输入保护约束适用于两个声明的宿主版本。右侧槽位提供 `useInput` 与 `inputActions`。草稿投影 `draft` 展开原生引用，`occurrences` 不含引文。浏览器只读同一 `[data-composer-card]` 内的 `[data-composer-input]`。按编辑器探测坐标把文件芯片和引文各计为一个 UTF-16 单元，忽略预览子树。纯文本按段落与换行还原。无法识别编辑器或不匹配时停止。活动区展开时普通控件祖先带有 `hidden`。宽窗下活动区可保持收起，因此同时检查同卡 `[data-slot="conversation.input.activity"] [aria-busy="true"]`。MutationObserver 监视属性和活动节点挂载，在接管时立即取消，结束后只恢复可用性。每次操作同步复核，避免观察器尚未执行时误写。
 
 - 仅发送可编辑文字。引用前后只有一处非空请求时，保留分隔空白，使用 `insertText(text, { start, end, draftRev })` 原位替换。引用分隔多段请求时只提供复制，避免非原子多次写入。`setDraft` 会移除原生结构，禁止用来兜底。
 - 开始、提交、应用和恢复时检查会话动作、可编辑阶段、范围、附件顺序、引用身份和版本。用 `captureInsertion()` 复核实时版本，无法确认时停止操作。宿主拒写或抛错时保留原稿，仍有效的建议可复制。剪贴板不可用时显示可手动复制的文本。
@@ -30,7 +30,9 @@
 
 ## DSH 0.4 适配设计
 
-本节对应 `alpha` 分支和 DSH `0.4.0-alpha.2`。 [需求与待办](PRD.md#dsh-04-适配与待办) · [专项验收](testing.md#dsh-04-专项验收)
+`alpha` 分支以 DSH `0.4.0-rc.1` 为适配目标，保留 `0.4.0-alpha.2` 兼容。 [需求与待办](PRD.md#dsh-04-适配与待办) · [专项验收](testing.md#dsh-04-专项验收)
+
+**RC.1 接口约束**　通过宿主输入接口读取草稿与引用，独立识别每次请求。回填前检查会话、请求和输入快照。旧请求结束不得清理新请求的状态。宿主版本按两个精确版本声明，开发环境锁定 RC.1 会话界面包，构建不打包宿主代码，独立回归核对版本声明和锁文件。
 
 **客户端状态。** 题头等待标记跟随 open，整理进度跟随 generating。写回标记和读屏反馈与恢复入口共用 done 及实时版本核验。取消时先复核原范围，更新或恢复成功后沿用写入前的核验。只有焦点还在本插件入口或浮窗中、页面在前台、编辑器可见可编辑且没有模态层、输入法合成或活动接管时才移回草稿。焦点落在页面空白处也不主动移回。
 

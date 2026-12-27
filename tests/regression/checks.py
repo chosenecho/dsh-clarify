@@ -31,11 +31,17 @@ def verify_package(source, installed):
                for entry in group.get("insert", [])]
     if [(entry["id"], entry["name"]) for entry in entries] != [(identity, identity)]:
         raise ValueError("Invalid Cordis registration")
-    if pkg["engines"]["dsh"] != "0.4.0-alpha.2":
+    host = "0.4.0-alpha.2 || 0.4.0-rc.1"
+    ui = "@deepseek-ai/dsh-client-ui-conversation"
+    rc = "0.4.0-rc.1"
+    locked = json.loads((source / "package-lock.json").read_bytes())["packages"]
+    if (pkg["engines"]["dsh"] != host or pkg["peerDependencies"][ui] != host or
+            pkg["devDependencies"][ui] != rc or locked[f"node_modules/{ui}"]["version"] != rc or
+            any(locked[""][key] != pkg[key] for key in ("engines", "peerDependencies", "devDependencies"))):
         raise ValueError("Review host compatibility")
     client = pkg["dsh"]["client"]
     if client["platform"] != "web" or not client["immediately"] or (
-            "@deepseek-ai/dsh-client-ui-conversation" not in client["inject"]):
+            ui not in client["inject"]):
         raise ValueError("Missing composer injection")
     exports = pkg["exports"]
     if exports["."] != "./index.js" or exports["./client"] != "./client.js":

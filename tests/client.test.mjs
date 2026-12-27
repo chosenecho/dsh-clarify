@@ -449,6 +449,29 @@ test('analyzing: small floating dialog with spinner and Cancel; Cancel aborts th
   assert.equal(hasPopover(client), false);
 });
 
+test('cancel then retry: a late reply cannot clear the new request', async () => {
+  const client = createClient();
+  const draft = '帮我做一个登录页面';
+  client.setDraftDirectly(draft);
+  const pending = [];
+  client.setFetch((url, init) => new Promise(resolve => pending.push({ resolve, signal: init.signal })));
+  const cancel = () => findOne(popoverOf(client), hasClass('dsh-clarify-x')).props.onClick();
+  buttonOf(client).props.onClick();
+  cancel();
+  buttonOf(client).props.onClick();
+  assert.equal(pending.length, 2);
+  assert.equal(pending[0].signal.aborted, true);
+  pending[0].resolve({ ok: true, status: 200, json: async () => ({ ok: true, kind: 'enough' }) });
+  await sleep(15);
+  assert.equal(popoverOf(client).props['data-phase'], 'analyzing');
+  assert.equal(pending[1].signal.aborted, false);
+  cancel();
+  assert.equal(pending[1].signal.aborted, true);
+  assert.equal(hasPopover(client), false);
+  assert.equal(client.draft, draft);
+  assert.deepEqual(client.setDraftCalls, []);
+});
+
 test('enough: only an analysis request; shows the tiny “无需修改” bubble above the button and leaves the draft untouched', async () => {
   const client = createClient();
   const original = '用现有技术栈做一个公司内部登录页，只要可运行的前端代码，不要改后端接口。';
