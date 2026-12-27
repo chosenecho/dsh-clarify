@@ -28,7 +28,7 @@
   "revertTitle": "Restaurar el borrador original",
   "annAnalyzing": "Analizando",
   "annQuestion": "Pregunta {n} de {total}.",
-  "annGenerating": "Actualizando borrador",
+  "annGenerating": "Incorporando tus respuestas",
   "err_EMPTY": "Escribe algo primero.",
   "err_TOO_LONG": "El borrador es demasiado largo. Divídelo en partes de hasta 8000 caracteres.",
   "err_TOO_LONG_OUTPUT": "El resultado era demasiado largo y se ha descartado. El borrador sigue igual.",
@@ -52,5 +52,7 @@
   "writeFailed": "No se pudo actualizar el borrador. Sigue intacto.",
   "restoreFailed": "No se pudo restaurar el borrador",
   "copyFailed": "Copia el texto manualmente",
-  "copied": "Sugerencia copiada"
+  "copied": "Sugerencia copiada",
+  "waiting": "Esperando tu respuesta",
+  "updated": "Borrador actualizado"
 }

@@ -28,7 +28,7 @@
   "revertTitle": "Restore the draft from before clarifying",
   "annAnalyzing": "Analyzing",
   "annQuestion": "Question {n} of {total}.",
-  "annGenerating": "Updating draft",
+  "annGenerating": "Incorporating your answers",
   "err_EMPTY": "Write something first.",
   "err_TOO_LONG": "The draft is too long (8000 characters max). Split it and try again.",
   "err_TOO_LONG_OUTPUT": "The result grew far beyond the draft and answers, so it was discarded. Your draft is untouched.",
@@ -52,5 +52,7 @@
   "writeFailed": "Could not update the draft. Original unchanged.",
   "restoreFailed": "Could not restore the draft",
   "copyFailed": "Copy failed. Copy the text manually.",
-  "copied": "Suggestion copied"
+  "copied": "Suggestion copied",
+  "waiting": "Awaiting your answer",
+  "updated": "Draft updated"
 }

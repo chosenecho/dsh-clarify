@@ -266,14 +266,16 @@ window.__ModuleLoader__.load({
       const card = root.closest('[data-composer-card]');
       const editor = card?.querySelector('[data-composer-input]');
       const active = document.activeElement;
-      if (!editor?.isContentEditable || !editor.getClientRects().length || blocked(root, card) ||
+      if (!editor?.isContentEditable || editor.matches?.('[data-composer-composing]') ||
+          !editor.getClientRects().length || blocked(root, card) ||
           document.querySelector('[aria-modal="true"]') ||
-          !(root.contains(active) || view.panel.current?.contains(active) || active === document.body)) return;
+          !(root.contains(active) || view.panel.current?.contains(active))) return;
       editor.focus();
     }
 
     function dismiss(sessionId) {
-      returnFocus(views.get(sessionId));
+      const view = views.get(sessionId);
+      if (matches(view, stateFor(sessionId).range)) returnFocus(view);
       cancelSession(sessionId);
     }
 
@@ -536,7 +538,8 @@ window.__ModuleLoader__.load({
         setState(sessionId, { notice: errorNotice('restoreFailed') });
         return;
       }
-      dismiss(sessionId);
+      returnFocus(view);
+      cancelSession(sessionId);
     }
 
     function readThemeVars(element) {
@@ -606,6 +609,7 @@ window.__ModuleLoader__.load({
       const analyzing = state.phase === 'analyzing';
       const generating = state.phase === 'generating';
       const dialogOpen = analyzing || state.phase === 'open' || generating || state.phase === 'copy';
+      const staleDraft = (dialogOpen || state.phase === 'done') && !matches(view, state.range);
       const notice = state.notice;
       const needsOverlay = dialogOpen || notice !== null;
 
@@ -657,14 +661,14 @@ window.__ModuleLoader__.load({
       React.useLayoutEffect(() => {
         if (bodyRef.current) bodyRef.current.scrollTop = 0;
         const panel = panelRef.current;
-        if (!panel || document.querySelector('[aria-modal="true"]') || !document.hasFocus()) return;
+        if (staleDraft || !panel || document.querySelector('[aria-modal="true"]') || !document.hasFocus()) return;
         const active = document.activeElement;
         if (active !== document.body && !rootRef.current?.contains(active) && !panel.contains(active)) return;
         const target = panel.querySelector('input:checked') ?? panel.querySelector('input, .dsh-clarify-primary')
           ?? panel.querySelector('button');
         target?.focus({ preventScroll: true });
         target?.scrollIntoView({ block: 'nearest' });
-      }, [state.phase, state.step, placement !== null]);
+      }, [state.phase, state.step, placement !== null, staleDraft]);
 
       // Chromium sizes the field by its contents. Older WebViews need a measured height.
       const otherText = state.answers[state.step]?.other;
@@ -716,11 +720,11 @@ window.__ModuleLoader__.load({
       }, [sessionId, notice]);
 
       // Any edit to the draft invalidates the current analysis or Q&A at once.
-      const staleDraft = (dialogOpen || state.phase === 'done') && !matches(view, state.range);
       React.useLayoutEffect(() => {
         if (!staleDraft || stateFor(sessionId) !== state) return;
         if (state.phase === 'done' || state.phase === 'copy') return cancelSession(sessionId);
-        closeWithNotice(sessionId, infoNotice(analyzing ? 'changedWhileAnalyzing' : 'changedDuringQuestions'));
+        closeWithNotice(sessionId, infoNotice(analyzing ? 'changedWhileAnalyzing' :
+          generating ? 'changedWhileBusy' : 'changedDuringQuestions'));
       }, [sessionId, staleDraft, state]);
 
       const empty = !snapshot(view);
@@ -742,10 +746,10 @@ window.__ModuleLoader__.load({
       const liveText = analyzing
         ? t('annAnalyzing')
         : state.phase === 'open'
-          ? [t('annQuestion', position), state.questions[state.step].question, state.questions[state.step].multiple && t('multiple')].filter(Boolean).join(' ')
+          ? [t('waiting'), t('annQuestion', position), state.questions[state.step].question, state.questions[state.step].multiple && t('multiple')].filter(Boolean).join(' ')
           : generating
             ? t('annGenerating')
-            : '';
+            : showRevert ? t('updated') : '';
 
       const overlayBaseStyle = placement === null ? undefined : Object.assign({}, placement.vars, {
         left: placement.left,
@@ -819,11 +823,12 @@ window.__ModuleLoader__.load({
         h('span', { className: 'dsh-clarify-arrow', 'aria-hidden': 'true', style: arrowStyle }),
         h('div', { className: 'dsh-clarify-pop-body', key: 'body-' + String(state.step), ref: bodyRef },
           h('div', { className: 'dsh-clarify-pop-head' },
+            h('span', { className: 'dsh-clarify-waiting' }, t('waiting')),
+            h('span', { className: 'dsh-clarify-progress' }, t('progress', position)),
+            closeButton,
             h('div', { className: 'dsh-clarify-qhead' },
               h('span', { className: 'dsh-clarify-qtext', dir: 'auto' }, question.question),
-              question.multiple ? h('span', { className: 'dsh-clarify-multi' }, t('multiple')) : null),
-            h('span', { className: 'dsh-clarify-progress' }, t('progress', position)),
-            closeButton),
+              question.multiple ? h('span', { className: 'dsh-clarify-multi' }, t('multiple')) : null)),
           h('div', { className: 'dsh-clarify-options' },
             question.options.map((option, optionIndex) => {
               const checked = answer.selected.includes(optionIndex);
@@ -914,10 +919,13 @@ window.__ModuleLoader__.load({
 
       return h(React.Fragment, null,
         h('span', { className: 'dsh-clarify-actions', ref: rootRef },
+          showRevert ? h('span', {
+            className: 'dsh-clarify-updated', 'aria-hidden': true, title: t('updated'),
+          }, icon('check'), h('span', null, t('updated'))) : null,
           showRevert ? h('button', {
             type: 'button',
             className: 'dsh-clarify-link',
-            title: t('revertTitle'),
+            title: t('updated') + ' · ' + t('revertTitle'),
             onClick: () => revert(sessionId),
           }, t('revert')) : null,
           h('button', {
@@ -959,7 +967,12 @@ body:has([aria-modal="true"][data-shortcut-modal="settings"]) :is(.dsh-clarify-p
 .dsh-clarify-arrow{position:absolute;bottom:-6px;margin-left:-6px;width:12px;height:12px;border-radius:2px;background-color:var(--dsw-alias-bg-layer-1,#232324);border-right:1px solid var(--dsw-alias-border-l2,rgba(255,255,255,.16));border-bottom:1px solid var(--dsw-alias-border-l2,rgba(255,255,255,.16));transform:rotate(45deg);pointer-events:none;}
 .dsh-clarify-pop-body{min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;padding:8px 8px 0;}
 .dsh-clarify-pop-head{display:flex;align-items:flex-start;gap:5px;padding:0 0 4px 6px;}
-.dsh-clarify-qhead{flex:1;min-width:0;font-size:15px;font-weight:600;line-height:24px;margin:1px 0;}
+.dsh-clarify-popover[data-phase="open"] .dsh-clarify-pop-head{display:grid;grid-template-columns:minmax(0,1fr) auto auto;row-gap:0;}
+.dsh-clarify-waiting{align-self:center;color:var(--clarify-accent);font-size:12px;}
+.dsh-clarify-updated{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;font-size:12px;color:var(--dsw-alias-label-secondary,#a3a3a3);}
+.dsh-clarify-updated svg{color:var(--dsw-alias-button-info-fill,var(--dsw-alias-brand-primary,#6b9bff));}
+@media(max-width:649px){.dsh-clarify-updated span{display:none;}.dsh-clarify-link{white-space:normal;max-width:8em;line-height:1.1;height:auto;min-height:28px;overflow-wrap:anywhere;}}
+.dsh-clarify-qhead{grid-column:1/-1;flex:1;min-width:0;font-size:15px;font-weight:600;line-height:24px;margin:1px 0;}
 .dsh-clarify-qtext{white-space:normal;overflow-wrap:anywhere;word-break:break-word;}
 .dsh-clarify-multi{display:inline-block;max-width:100%;white-space:normal;font-size:12px;font-weight:400;vertical-align:1px;color:var(--clarify-accent);margin-left:6px;}
 .dsh-clarify-progress{flex:none;font-size:12px;line-height:26px;color:var(--clarify-muted);font-variant-numeric:tabular-nums;white-space:nowrap;}

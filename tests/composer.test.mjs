@@ -136,6 +136,7 @@ test('missing, throwing or refusing insertion never claims success, clipboard de
     await c.answer();
     assert.equal(c.get('link'), undefined);
     assert.equal(c.get('popover').props['data-phase'], 'copy');
+    assert.equal(c.get('updated'), undefined);
     if (action) assert.match(c.get('qhead').children[0], /Could not update/);
     await c.get('primary').props.onClick();
     assert.equal(c.get('pop-body').children[1].props.value, clear.text);
@@ -228,12 +229,54 @@ test('visible composer receives focus only while clarification still owns it', (
   const view = { root: { current: root }, panel: { current: null } };
   const doc = c.sandbox.document = { activeElement: root, hasFocus: () => true, querySelector: () => null };
   c.api.returnFocus(view);
+  doc.activeElement = doc.body = {};
+  c.api.returnFocus(view);
   doc.activeElement = {};
+  c.api.returnFocus(view);
+  view.panel.current = { contains: active => active === doc.activeElement };
+  doc.querySelector = () => ({});
+  c.api.returnFocus(view);
+  doc.querySelector = () => null;
+  editor.matches = () => true;
+  c.api.returnFocus(view);
+  assert.equal(focused, 1);
+  editor.matches = () => false;
   c.api.returnFocus(view);
   doc.activeElement = root;
   editor.getClientRects = () => [];
   c.api.returnFocus(view);
-  assert.equal(focused, 1);
+  assert.equal(focused, 2);
+});
+
+test('cancel and session teardown discard delayed suggestions with quotes and attachments intact', async () => {
+  for (const leave of [false, true]) {
+    const original = '引文 @file 改稿';
+    const c = composer(original);
+    const quote = { offset: 0, length: 2 };
+    const ref = { occurrenceId: 'f', offset: 3, length: 5 };
+    c.input.quotes = [quote];
+    c.input.occurrences.push(ref);
+    const reply = c.reply;
+    let finish;
+    c.reply = n => n === 1 ? reply(n) : new Promise(resolve => { finish = resolve; });
+    await c.answer();
+    assert.equal(c.calls[1].body.draft, '改稿');
+    if (leave) {
+      c.leave();
+      c.get('btn', 'B');
+    } else c.get('x').props.onClick();
+    assert.equal(c.calls[1].signal.aborted, true);
+    finish(clear);
+    await tick();
+    assert.equal(c.input.draft, original);
+    assert.equal(c.input.quotes[0], quote);
+    assert.equal(c.input.occurrences[0], ref);
+    assert.deepEqual(c.input.attachmentIds, ['b', 'a']);
+    assert.deepEqual(c.writes, []);
+    assert.equal(c.get('updated'), undefined);
+    assert.equal(c.get('link'), undefined);
+    assert.equal(c.get('popover'), undefined);
+  }
 });
 
 function wideActivity(c) {

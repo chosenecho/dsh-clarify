@@ -28,7 +28,7 @@
   "revertTitle": "確認前の下書きに戻す",
   "annAnalyzing": "分析中",
   "annQuestion": "全{total}問中の第{n}問です。",
-  "annGenerating": "下書きを更新中",
+  "annGenerating": "回答を整理しています",
   "err_EMPTY": "下書きを入力してください。",
   "err_TOO_LONG": "下書きが長すぎます。8000文字以内に分けてお試しください。",
   "err_TOO_LONG_OUTPUT": "生成結果が長すぎるため破棄しました。下書きは変更されていません。",
@@ -52,5 +52,7 @@
   "writeFailed": "更新できません。元のままです",
   "restoreFailed": "復元できません",
   "copyFailed": "手動でコピーしてください",
-  "copied": "コピーしました"
+  "copied": "コピーしました",
+  "waiting": "回答待ち",
+  "updated": "下書きを更新しました"
 }

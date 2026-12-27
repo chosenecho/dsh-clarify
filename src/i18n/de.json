@@ -28,7 +28,7 @@
   "revertTitle": "Ursprünglichen Entwurf wiederherstellen",
   "annAnalyzing": "Analyse läuft",
   "annQuestion": "Frage {n} von {total}.",
-  "annGenerating": "Entwurf wird aktualisiert",
+  "annGenerating": "Antworten werden eingearbeitet",
   "err_EMPTY": "Schreib zuerst einen Entwurf.",
   "err_TOO_LONG": "Der Entwurf ist zu lang. Teile ihn in Abschnitte mit höchstens 8.000 Zeichen auf.",
   "err_TOO_LONG_OUTPUT": "Das Ergebnis war zu lang und wurde verworfen. Der Entwurf bleibt unverändert.",
@@ -52,5 +52,7 @@
   "writeFailed": "Aktualisierung fehlgeschlagen. Entwurf unverändert.",
   "restoreFailed": "Wiederherstellung fehlgeschlagen",
   "copyFailed": "Bitte manuell kopieren",
-  "copied": "Vorschlag kopiert"
+  "copied": "Vorschlag kopiert",
+  "waiting": "Antwort ausstehend",
+  "updated": "Entwurf aktualisiert"
 }

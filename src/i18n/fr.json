@@ -28,7 +28,7 @@
   "revertTitle": "Rétablir le brouillon initial",
   "annAnalyzing": "Analyse en cours",
   "annQuestion": "Question {n} sur {total}.",
-  "annGenerating": "Mise à jour du brouillon",
+  "annGenerating": "Intégration de vos réponses",
   "err_EMPTY": "Rédigez d’abord un brouillon.",
   "err_TOO_LONG": "Le brouillon est trop long. Divisez-le en parties de 8 000 caractères maximum.",
   "err_TOO_LONG_OUTPUT": "Le résultat était trop long et a été écarté. Le brouillon reste inchangé.",
@@ -52,5 +52,7 @@
   "writeFailed": "Échec de la mise à jour. Brouillon inchangé.",
   "restoreFailed": "Échec de la restauration",
   "copyFailed": "Copiez le texte manuellement",
-  "copied": "Suggestion copiée"
+  "copied": "Suggestion copiée",
+  "waiting": "En attente de votre réponse",
+  "updated": "Brouillon mis à jour"
 }

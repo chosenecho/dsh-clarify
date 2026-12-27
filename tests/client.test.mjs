@@ -368,6 +368,7 @@ test('language changes retranslate prompts and pending errors without editing an
   const { dicts } = client.localeRegistrations[0];
   for (const id of Object.keys(dicts)) {
     client.setLanguage(id);
+    assert.equal(textOf(findOne(popoverOf(client), hasClass('dsh-clarify-waiting'))), dicts[id].waiting);
     assert.equal(textOf(primaryOf(client)), dicts[id].done);
     assert.equal(otherInputOf(client).props.placeholder, dicts[id].extraPlaceholder);
     assert.equal(otherInputOf(client).props['aria-label'], dicts[id].otherAria.replace('{n}', '1'));
@@ -475,6 +476,7 @@ test('enough: only an analysis request; shows the tiny “无需修改” bubble
   assert.equal(button.props.disabled, false);
   assert.equal(textOf(button), '澄清');
   assert.equal(findAll(tree, hasClass('dsh-clarify-link')).length, 0);
+  assert.equal(findAll(tree, hasClass('dsh-clarify-updated')).length, 0);
 });
 
 test('the tiny no-change bubble auto-dismisses after about two seconds', async () => {
@@ -537,7 +539,7 @@ test('main wizard flow with real responses: one question at a time, Next/Back, O
   let button = buttonOf(client);
   assert.equal(button.props.disabled, true);
   assert.equal(button.props['aria-expanded'], 'true');
-  assert.equal(textOf(findOne(treeOf(client), hasClass('dsh-clarify-sr'))), '第 1 题，共 3 题。 ' + audience.question);
+  assert.equal(textOf(findOne(treeOf(client), hasClass('dsh-clarify-sr'))), '等待回答 第 1 题，共 3 题。 ' + audience.question);
 
   // Q1 single choice + Other mutual exclusion.
   options[0].props.onChange();
@@ -562,7 +564,7 @@ test('main wizard flow with real responses: one question at a time, Next/Back, O
   assert.equal(textOf(findOne(popoverOf(client), hasClass('dsh-clarify-progress'))), '2 / 3');
   assert.equal(backButtonOf(client).length, 1);
   assert.equal(textOf(backButtonOf(client)[0]), '上一题');
-  assert.equal(textOf(findOne(treeOf(client), hasClass('dsh-clarify-sr'))), '第 2 题，共 3 题。 ' + deliverable.question);
+  assert.equal(textOf(findOne(treeOf(client), hasClass('dsh-clarify-sr'))), '等待回答 第 2 题，共 3 题。 ' + deliverable.question);
   optionInputs(client)[0].props.onChange();
   assert.equal(optionInputs(client)[0].props.checked, true);
   backButtonOf(client)[0].props.onClick();
@@ -606,7 +608,9 @@ test('main wizard flow with real responses: one question at a time, Next/Back, O
   button = buttonOf(client);
   assert.equal(button.props.disabled, true);
   assert.equal(textOf(button), '澄清');
-  assert.equal(textOf(findOne(treeOf(client), hasClass('dsh-clarify-sr'))), '正在更新草稿');
+  assert.equal(findAll(popover, hasClass('dsh-clarify-waiting')).length, 0);
+  assert.equal(textOf(findOne(popover, hasClass('dsh-clarify-busy-text'))), '正在整理回答');
+  assert.equal(textOf(findOne(treeOf(client), hasClass('dsh-clarify-sr'))), '正在整理回答');
 
   await waitFor(() => client.draft === finalText, 'final clarified draft');
   assert.equal(fetch.calls.length, 2);
@@ -621,11 +625,12 @@ test('main wizard flow with real responses: one question at a time, Next/Back, O
   });
   assert.deepEqual(client.setDraftCalls, [finalText]);
 
-  // Success: dialog closes, no success toast and no success announcement; only Revert appears.
+  // Success: dialog closes, announce the inline status without opening a toast.
   let tree = treeOf(client);
   assert.equal(findAll(tree, hasClass('dsh-clarify-popover')).length, 0);
   assert.equal(findAll(tree, hasClass('dsh-clarify-toast')).length, 0);
-  assert.equal(textOf(findOne(tree, hasClass('dsh-clarify-sr'))), '');
+  assert.equal(textOf(findOne(tree, hasClass('dsh-clarify-sr'))), '草稿已更新');
+  assert.equal(textOf(findOne(tree, hasClass('dsh-clarify-updated'))), '草稿已更新');
   const revert = findOne(tree, hasClass('dsh-clarify-link'));
   assert.equal(textOf(revert), '恢复原稿');
   assert.equal(textOf(findOne(tree, hasClass('dsh-clarify-btn'))), '澄清');
@@ -636,6 +641,7 @@ test('main wizard flow with real responses: one question at a time, Next/Back, O
   assert.deepEqual(client.setDraftCalls, [finalText, original]);
   tree = treeOf(client);
   assert.equal(findAll(tree, hasClass('dsh-clarify-link')).length, 0);
+  assert.equal(findAll(tree, hasClass('dsh-clarify-updated')).length, 0);
   assert.equal(findAll(tree, hasClass('dsh-clarify-toast')).length, 0);
 });
 
@@ -920,7 +926,7 @@ test('editing the draft while generating aborts the merge, closes the dialog and
   assert.equal(calls[0].init.signal.aborted, true);
   let tree = treeOf(client);
   assert.equal(findAll(tree, hasClass('dsh-clarify-popover')).length, 0);
-  assert.equal(textOf(findOne(tree, hasClass('dsh-clarify-toast'))), '草稿有变化，问答已关闭，原稿未改动。');
+  assert.equal(textOf(findOne(tree, hasClass('dsh-clarify-toast'))), '草稿有变化，结果没有覆盖你的新内容。');
   resolveMerge?.({ ok: true, status: 200, json: async () => ({ ok: true, kind: 'clear', text: '不应采用的结果', changed: true }) });
   await sleep(15);
   tree = treeOf(client);
@@ -977,6 +983,7 @@ test('manual edits after a successful result hide Revert, and the button can sta
   client.setDraftDirectly('手动改过的草稿');
   let tree = treeOf(client);
   assert.equal(findAll(tree, hasClass('dsh-clarify-link')).length, 0);
+  assert.equal(findAll(tree, hasClass('dsh-clarify-updated')).length, 0);
   assert.equal(findOne(tree, hasClass('dsh-clarify-btn')).props.disabled, false);
   findOne(tree, hasClass('dsh-clarify-btn')).props.onClick();
   await waitFor(() => findAll(treeOf(client), hasClass('dsh-clarify-mini')).some((node) => textOf(node) === '已经说清楚了'), 'enough mini bubble after new analysis');

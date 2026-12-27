@@ -28,7 +28,7 @@
   "revertTitle": "Restaurar o rascunho original",
   "annAnalyzing": "Analisando",
   "annQuestion": "Pergunta {n} de {total}.",
-  "annGenerating": "Atualizando rascunho",
+  "annGenerating": "Incorporando suas respostas",
   "err_EMPTY": "Escreva algo primeiro.",
   "err_TOO_LONG": "O rascunho é muito longo. Divida-o em partes de até 8.000 caracteres.",
   "err_TOO_LONG_OUTPUT": "O resultado ficou longo demais e foi descartado. O rascunho não mudou.",
@@ -52,5 +52,7 @@
   "writeFailed": "Falha ao atualizar. Rascunho inalterado.",
   "restoreFailed": "Falha ao restaurar o rascunho",
   "copyFailed": "Copie o texto manualmente",
-  "copied": "Sugestão copiada"
+  "copied": "Sugestão copiada",
+  "waiting": "Aguardando sua resposta",
+  "updated": "Rascunho atualizado"
 }

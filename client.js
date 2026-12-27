@@ -82,7 +82,7 @@ window.__ModuleLoader__.load({
         "revertTitle": "恢复点击澄清前的草稿",
         "annAnalyzing": "正在分析",
         "annQuestion": "第 {n} 题，共 {total} 题。",
-        "annGenerating": "正在更新草稿",
+        "annGenerating": "正在整理回答",
         "err_EMPTY": "请先输入请求文字。",
         "err_TOO_LONG": "草稿太长了（最多 8000 字），请分段后再试。",
         "err_TOO_LONG_OUTPUT": "生成结果比草稿和回答长太多，已放弃，原稿未改动。",
@@ -106,7 +106,9 @@ window.__ModuleLoader__.load({
         "writeFailed": "无法更新草稿，原稿未改动",
         "restoreFailed": "无法恢复原稿",
         "copyFailed": "无法复制，请手动复制",
-        "copied": "已复制建议"
+        "copied": "已复制建议",
+        "waiting": "等待回答",
+        "updated": "草稿已更新"
       },
       "en": {
         "button": "Clarify",
@@ -138,7 +140,7 @@ window.__ModuleLoader__.load({
         "revertTitle": "Restore the draft from before clarifying",
         "annAnalyzing": "Analyzing",
         "annQuestion": "Question {n} of {total}.",
-        "annGenerating": "Updating draft",
+        "annGenerating": "Incorporating your answers",
         "err_EMPTY": "Write something first.",
         "err_TOO_LONG": "The draft is too long (8000 characters max). Split it and try again.",
         "err_TOO_LONG_OUTPUT": "The result grew far beyond the draft and answers, so it was discarded. Your draft is untouched.",
@@ -162,7 +164,9 @@ window.__ModuleLoader__.load({
         "writeFailed": "Could not update the draft. Original unchanged.",
         "restoreFailed": "Could not restore the draft",
         "copyFailed": "Copy failed. Copy the text manually.",
-        "copied": "Suggestion copied"
+        "copied": "Suggestion copied",
+        "waiting": "Awaiting your answer",
+        "updated": "Draft updated"
       },
       "ja": {
         "button": "確認",
@@ -194,7 +198,7 @@ window.__ModuleLoader__.load({
         "revertTitle": "確認前の下書きに戻す",
         "annAnalyzing": "分析中",
         "annQuestion": "全{total}問中の第{n}問です。",
-        "annGenerating": "下書きを更新中",
+        "annGenerating": "回答を整理しています",
         "err_EMPTY": "下書きを入力してください。",
         "err_TOO_LONG": "下書きが長すぎます。8000文字以内に分けてお試しください。",
         "err_TOO_LONG_OUTPUT": "生成結果が長すぎるため破棄しました。下書きは変更されていません。",
@@ -218,7 +222,9 @@ window.__ModuleLoader__.load({
         "writeFailed": "更新できません。元のままです",
         "restoreFailed": "復元できません",
         "copyFailed": "手動でコピーしてください",
-        "copied": "コピーしました"
+        "copied": "コピーしました",
+        "waiting": "回答待ち",
+        "updated": "下書きを更新しました"
       },
       "es": {
         "button": "Aclarar",
@@ -250,7 +256,7 @@ window.__ModuleLoader__.load({
         "revertTitle": "Restaurar el borrador original",
         "annAnalyzing": "Analizando",
         "annQuestion": "Pregunta {n} de {total}.",
-        "annGenerating": "Actualizando borrador",
+        "annGenerating": "Incorporando tus respuestas",
         "err_EMPTY": "Escribe algo primero.",
         "err_TOO_LONG": "El borrador es demasiado largo. Divídelo en partes de hasta 8000 caracteres.",
         "err_TOO_LONG_OUTPUT": "El resultado era demasiado largo y se ha descartado. El borrador sigue igual.",
@@ -274,7 +280,9 @@ window.__ModuleLoader__.load({
         "writeFailed": "No se pudo actualizar el borrador. Sigue intacto.",
         "restoreFailed": "No se pudo restaurar el borrador",
         "copyFailed": "Copia el texto manualmente",
-        "copied": "Sugerencia copiada"
+        "copied": "Sugerencia copiada",
+        "waiting": "Esperando tu respuesta",
+        "updated": "Borrador actualizado"
       },
       "fr": {
         "button": "Préciser",
@@ -306,7 +314,7 @@ window.__ModuleLoader__.load({
         "revertTitle": "Rétablir le brouillon initial",
         "annAnalyzing": "Analyse en cours",
         "annQuestion": "Question {n} sur {total}.",
-        "annGenerating": "Mise à jour du brouillon",
+        "annGenerating": "Intégration de vos réponses",
         "err_EMPTY": "Rédigez d’abord un brouillon.",
         "err_TOO_LONG": "Le brouillon est trop long. Divisez-le en parties de 8 000 caractères maximum.",
         "err_TOO_LONG_OUTPUT": "Le résultat était trop long et a été écarté. Le brouillon reste inchangé.",
@@ -330,7 +338,9 @@ window.__ModuleLoader__.load({
         "writeFailed": "Échec de la mise à jour. Brouillon inchangé.",
         "restoreFailed": "Échec de la restauration",
         "copyFailed": "Copiez le texte manuellement",
-        "copied": "Suggestion copiée"
+        "copied": "Suggestion copiée",
+        "waiting": "En attente de votre réponse",
+        "updated": "Brouillon mis à jour"
       },
       "de": {
         "button": "Präzisieren",
@@ -362,7 +372,7 @@ window.__ModuleLoader__.load({
         "revertTitle": "Ursprünglichen Entwurf wiederherstellen",
         "annAnalyzing": "Analyse läuft",
         "annQuestion": "Frage {n} von {total}.",
-        "annGenerating": "Entwurf wird aktualisiert",
+        "annGenerating": "Antworten werden eingearbeitet",
         "err_EMPTY": "Schreib zuerst einen Entwurf.",
         "err_TOO_LONG": "Der Entwurf ist zu lang. Teile ihn in Abschnitte mit höchstens 8.000 Zeichen auf.",
         "err_TOO_LONG_OUTPUT": "Das Ergebnis war zu lang und wurde verworfen. Der Entwurf bleibt unverändert.",
@@ -386,7 +396,9 @@ window.__ModuleLoader__.load({
         "writeFailed": "Aktualisierung fehlgeschlagen. Entwurf unverändert.",
         "restoreFailed": "Wiederherstellung fehlgeschlagen",
         "copyFailed": "Bitte manuell kopieren",
-        "copied": "Vorschlag kopiert"
+        "copied": "Vorschlag kopiert",
+        "waiting": "Antwort ausstehend",
+        "updated": "Entwurf aktualisiert"
       },
       "ru": {
         "button": "Уточнить",
@@ -418,7 +430,7 @@ window.__ModuleLoader__.load({
         "revertTitle": "Восстановить исходный черновик",
         "annAnalyzing": "Анализируем",
         "annQuestion": "Вопрос {n} из {total}.",
-        "annGenerating": "Обновляем черновик",
+        "annGenerating": "Учитываем ваши ответы",
         "err_EMPTY": "Сначала введите текст.",
         "err_TOO_LONG": "Слишком длинный черновик. Разделите его на части до 8000 символов.",
         "err_TOO_LONG_OUTPUT": "Результат слишком длинный, поэтому он отклонён. Черновик не изменён.",
@@ -442,7 +454,9 @@ window.__ModuleLoader__.load({
         "writeFailed": "Не удалось обновить черновик. Он не изменён.",
         "restoreFailed": "Не удалось восстановить черновик",
         "copyFailed": "Скопируйте текст вручную",
-        "copied": "Предложение скопировано"
+        "copied": "Предложение скопировано",
+        "waiting": "Ждём вашего ответа",
+        "updated": "Черновик обновлён"
       },
       "pt": {
         "button": "Esclarecer",
@@ -474,7 +488,7 @@ window.__ModuleLoader__.load({
         "revertTitle": "Restaurar o rascunho original",
         "annAnalyzing": "Analisando",
         "annQuestion": "Pergunta {n} de {total}.",
-        "annGenerating": "Atualizando rascunho",
+        "annGenerating": "Incorporando suas respostas",
         "err_EMPTY": "Escreva algo primeiro.",
         "err_TOO_LONG": "O rascunho é muito longo. Divida-o em partes de até 8.000 caracteres.",
         "err_TOO_LONG_OUTPUT": "O resultado ficou longo demais e foi descartado. O rascunho não mudou.",
@@ -498,7 +512,9 @@ window.__ModuleLoader__.load({
         "writeFailed": "Falha ao atualizar. Rascunho inalterado.",
         "restoreFailed": "Falha ao restaurar o rascunho",
         "copyFailed": "Copie o texto manualmente",
-        "copied": "Sugestão copiada"
+        "copied": "Sugestão copiada",
+        "waiting": "Aguardando sua resposta",
+        "updated": "Rascunho atualizado"
       }
     };
     const fallback = (key, params = {}) => (dictionaries.en[key] ?? key)
@@ -716,14 +732,16 @@ window.__ModuleLoader__.load({
       const card = root.closest('[data-composer-card]');
       const editor = card?.querySelector('[data-composer-input]');
       const active = document.activeElement;
-      if (!editor?.isContentEditable || !editor.getClientRects().length || blocked(root, card) ||
+      if (!editor?.isContentEditable || editor.matches?.('[data-composer-composing]') ||
+          !editor.getClientRects().length || blocked(root, card) ||
           document.querySelector('[aria-modal="true"]') ||
-          !(root.contains(active) || view.panel.current?.contains(active) || active === document.body)) return;
+          !(root.contains(active) || view.panel.current?.contains(active))) return;
       editor.focus();
     }
 
     function dismiss(sessionId) {
-      returnFocus(views.get(sessionId));
+      const view = views.get(sessionId);
+      if (matches(view, stateFor(sessionId).range)) returnFocus(view);
       cancelSession(sessionId);
     }
 
@@ -986,7 +1004,8 @@ window.__ModuleLoader__.load({
         setState(sessionId, { notice: errorNotice('restoreFailed') });
         return;
       }
-      dismiss(sessionId);
+      returnFocus(view);
+      cancelSession(sessionId);
     }
 
     function readThemeVars(element) {
@@ -1056,6 +1075,7 @@ window.__ModuleLoader__.load({
       const analyzing = state.phase === 'analyzing';
       const generating = state.phase === 'generating';
       const dialogOpen = analyzing || state.phase === 'open' || generating || state.phase === 'copy';
+      const staleDraft = (dialogOpen || state.phase === 'done') && !matches(view, state.range);
       const notice = state.notice;
       const needsOverlay = dialogOpen || notice !== null;
 
@@ -1107,14 +1127,14 @@ window.__ModuleLoader__.load({
       React.useLayoutEffect(() => {
         if (bodyRef.current) bodyRef.current.scrollTop = 0;
         const panel = panelRef.current;
-        if (!panel || document.querySelector('[aria-modal="true"]') || !document.hasFocus()) return;
+        if (staleDraft || !panel || document.querySelector('[aria-modal="true"]') || !document.hasFocus()) return;
         const active = document.activeElement;
         if (active !== document.body && !rootRef.current?.contains(active) && !panel.contains(active)) return;
         const target = panel.querySelector('input:checked') ?? panel.querySelector('input, .dsh-clarify-primary')
           ?? panel.querySelector('button');
         target?.focus({ preventScroll: true });
         target?.scrollIntoView({ block: 'nearest' });
-      }, [state.phase, state.step, placement !== null]);
+      }, [state.phase, state.step, placement !== null, staleDraft]);
 
       // Chromium sizes the field by its contents. Older WebViews need a measured height.
       const otherText = state.answers[state.step]?.other;
@@ -1166,11 +1186,11 @@ window.__ModuleLoader__.load({
       }, [sessionId, notice]);
 
       // Any edit to the draft invalidates the current analysis or Q&A at once.
-      const staleDraft = (dialogOpen || state.phase === 'done') && !matches(view, state.range);
       React.useLayoutEffect(() => {
         if (!staleDraft || stateFor(sessionId) !== state) return;
         if (state.phase === 'done' || state.phase === 'copy') return cancelSession(sessionId);
-        closeWithNotice(sessionId, infoNotice(analyzing ? 'changedWhileAnalyzing' : 'changedDuringQuestions'));
+        closeWithNotice(sessionId, infoNotice(analyzing ? 'changedWhileAnalyzing' :
+          generating ? 'changedWhileBusy' : 'changedDuringQuestions'));
       }, [sessionId, staleDraft, state]);
 
       const empty = !snapshot(view);
@@ -1192,10 +1212,10 @@ window.__ModuleLoader__.load({
       const liveText = analyzing
         ? t('annAnalyzing')
         : state.phase === 'open'
-          ? [t('annQuestion', position), state.questions[state.step].question, state.questions[state.step].multiple && t('multiple')].filter(Boolean).join(' ')
+          ? [t('waiting'), t('annQuestion', position), state.questions[state.step].question, state.questions[state.step].multiple && t('multiple')].filter(Boolean).join(' ')
           : generating
             ? t('annGenerating')
-            : '';
+            : showRevert ? t('updated') : '';
 
       const overlayBaseStyle = placement === null ? undefined : Object.assign({}, placement.vars, {
         left: placement.left,
@@ -1269,11 +1289,12 @@ window.__ModuleLoader__.load({
         h('span', { className: 'dsh-clarify-arrow', 'aria-hidden': 'true', style: arrowStyle }),
         h('div', { className: 'dsh-clarify-pop-body', key: 'body-' + String(state.step), ref: bodyRef },
           h('div', { className: 'dsh-clarify-pop-head' },
+            h('span', { className: 'dsh-clarify-waiting' }, t('waiting')),
+            h('span', { className: 'dsh-clarify-progress' }, t('progress', position)),
+            closeButton,
             h('div', { className: 'dsh-clarify-qhead' },
               h('span', { className: 'dsh-clarify-qtext', dir: 'auto' }, question.question),
-              question.multiple ? h('span', { className: 'dsh-clarify-multi' }, t('multiple')) : null),
-            h('span', { className: 'dsh-clarify-progress' }, t('progress', position)),
-            closeButton),
+              question.multiple ? h('span', { className: 'dsh-clarify-multi' }, t('multiple')) : null)),
           h('div', { className: 'dsh-clarify-options' },
             question.options.map((option, optionIndex) => {
               const checked = answer.selected.includes(optionIndex);
@@ -1364,10 +1385,13 @@ window.__ModuleLoader__.load({
 
       return h(React.Fragment, null,
         h('span', { className: 'dsh-clarify-actions', ref: rootRef },
+          showRevert ? h('span', {
+            className: 'dsh-clarify-updated', 'aria-hidden': true, title: t('updated'),
+          }, icon('check'), h('span', null, t('updated'))) : null,
           showRevert ? h('button', {
             type: 'button',
             className: 'dsh-clarify-link',
-            title: t('revertTitle'),
+            title: t('updated') + ' · ' + t('revertTitle'),
             onClick: () => revert(sessionId),
           }, t('revert')) : null,
           h('button', {
@@ -1409,7 +1433,12 @@ body:has([aria-modal="true"][data-shortcut-modal="settings"]) :is(.dsh-clarify-p
 .dsh-clarify-arrow{position:absolute;bottom:-6px;margin-left:-6px;width:12px;height:12px;border-radius:2px;background-color:var(--dsw-alias-bg-layer-1,#232324);border-right:1px solid var(--dsw-alias-border-l2,rgba(255,255,255,.16));border-bottom:1px solid var(--dsw-alias-border-l2,rgba(255,255,255,.16));transform:rotate(45deg);pointer-events:none;}
 .dsh-clarify-pop-body{min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;padding:8px 8px 0;}
 .dsh-clarify-pop-head{display:flex;align-items:flex-start;gap:5px;padding:0 0 4px 6px;}
-.dsh-clarify-qhead{flex:1;min-width:0;font-size:15px;font-weight:600;line-height:24px;margin:1px 0;}
+.dsh-clarify-popover[data-phase="open"] .dsh-clarify-pop-head{display:grid;grid-template-columns:minmax(0,1fr) auto auto;row-gap:0;}
+.dsh-clarify-waiting{align-self:center;color:var(--clarify-accent);font-size:12px;}
+.dsh-clarify-updated{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;font-size:12px;color:var(--dsw-alias-label-secondary,#a3a3a3);}
+.dsh-clarify-updated svg{color:var(--dsw-alias-button-info-fill,var(--dsw-alias-brand-primary,#6b9bff));}
+@media(max-width:649px){.dsh-clarify-updated span{display:none;}.dsh-clarify-link{white-space:normal;max-width:8em;line-height:1.1;height:auto;min-height:28px;overflow-wrap:anywhere;}}
+.dsh-clarify-qhead{grid-column:1/-1;flex:1;min-width:0;font-size:15px;font-weight:600;line-height:24px;margin:1px 0;}
 .dsh-clarify-qtext{white-space:normal;overflow-wrap:anywhere;word-break:break-word;}
 .dsh-clarify-multi{display:inline-block;max-width:100%;white-space:normal;font-size:12px;font-weight:400;vertical-align:1px;color:var(--clarify-accent);margin-left:6px;}
 .dsh-clarify-progress{flex:none;font-size:12px;line-height:26px;color:var(--clarify-muted);font-variant-numeric:tabular-nums;white-space:nowrap;}

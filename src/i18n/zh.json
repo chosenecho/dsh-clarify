@@ -28,7 +28,7 @@
   "revertTitle": "恢复点击澄清前的草稿",
   "annAnalyzing": "正在分析",
   "annQuestion": "第 {n} 题，共 {total} 题。",
-  "annGenerating": "正在更新草稿",
+  "annGenerating": "正在整理回答",
   "err_EMPTY": "请先输入请求文字。",
   "err_TOO_LONG": "草稿太长了（最多 8000 字），请分段后再试。",
   "err_TOO_LONG_OUTPUT": "生成结果比草稿和回答长太多，已放弃，原稿未改动。",
@@ -52,5 +52,7 @@
   "writeFailed": "无法更新草稿，原稿未改动",
   "restoreFailed": "无法恢复原稿",
   "copyFailed": "无法复制，请手动复制",
-  "copied": "已复制建议"
+  "copied": "已复制建议",
+  "waiting": "等待回答",
+  "updated": "草稿已更新"
 }

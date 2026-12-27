@@ -2,6 +2,8 @@
 
 ## Unreleased · alpha
 
+- Distinguish questions awaiting an answer, answers being incorporated and a confirmed draft update in all eight languages. Return focus to the editor only while Clarify retains focus.
+
 - Target DSH `0.4.0-alpha.2` and read the public model selection projection with the existing route priority.
 - Require a live composer revision before updating or restoring a draft.
 
