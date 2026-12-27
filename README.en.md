@@ -6,7 +6,7 @@
 
 Answer a few questions in DeepSeek Harness and let AI add the details you confirm to your draft for you to review and send.
 
-[Try Together](https://github.com/ChosenEcho/try-together) · [Installation guide (中文)](https://github.com/ChosenEcho/try-together/blob/main/document/install.md) · [Data and privacy (中文)](https://github.com/ChosenEcho/try-together/blob/main/document/privacy.md) · [FAQ](#faq) · [Report an issue](https://github.com/ChosenEcho/try-together/issues/new/choose) · [简体中文](README.md)
+[Try Together](https://github.com/ChosenEcho/try-together) · [Data and privacy (中文)](https://github.com/ChosenEcho/try-together/blob/main/document/privacy.md) · [FAQ](#faq) · [Report an issue](https://github.com/ChosenEcho/try-together/issues/new/choose) · [简体中文](README.md)
 
 <a id="try-it"></a>
 
@@ -28,21 +28,11 @@ Questions and wording vary with your draft, recent conversation and model.
 
 ## Install and upgrade
 
-[Copy index URL](https://chosenecho.github.io/try-together-index/) · [AI installation guide (中文)](https://github.com/ChosenEcho/try-together/blob/main/document/install-ai.md)
+[Ask AI to install this plugin (中文)](https://github.com/ChosenEcho/try-together/blob/main/document/install-ai.md)
 
 The plugin runs in the DeepSeek Harness web conversation interface. This release requires DSH `0.4.0-rc.1` exactly.
 
 **Migrating from Clarify request?** Disable and uninstall `dsh-clarify` and any local copies such as `@local/dsh-clarify` first. The package name changed to `dsh-clarify-together` in 2.0.0. The old package will not upgrade automatically. Running both can cause duplicate buttons.
-
-1. Enable **Custom plugin indexes** under **Plugins → Experimental plugins**.
-2. Open **Plugins → Discover → Add index source** and paste the Try Together URL below. If you already have this index, go straight to search.
-3. Search for **Clarify Together**, verify the package name `dsh-clarify-together` and install it. If that package is already installed, check for updates in the plugin manager and apply the update. Restart Harness after installing or upgrading.
-
-```text
-https://chosenecho.github.io/try-together-index/index.json
-```
-
-For manual installation, download the `.tgz` from [GitHub Releases](https://github.com/ChosenEcho/dsh-clarify/releases/latest) and verify it against the same release’s `SHA256SUMS.txt`.
 
 <a id="answer-at-your-own-pace"></a>
 
