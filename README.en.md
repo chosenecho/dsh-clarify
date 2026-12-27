@@ -1,4 +1,4 @@
-<p align="center"><img src="icon.svg" alt="Two speech bubbles with a question mark and a check mark" width="88"></p>
+<p align="center"><img src="icon.svg" alt="Two speech bubbles with text lines and a check mark" width="88"></p>
 
 <a id="clarify-together"></a>
 
