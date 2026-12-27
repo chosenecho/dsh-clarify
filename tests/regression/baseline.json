@@ -75,7 +75,7 @@
     "tests/composer.test.mjs": "2c2b1bbd1c5e697c3a4c446ce9902e72a0aca80839ba9b46b3255096d5eeaf10",
     "tests/host.test.mjs": "bc2124cbdd6cda6879bb615776686444bc44dc3b08aef6b034752122bda73cc4",
     "tests/i18n.test.mjs": "f5c38afbe2b0d159ab8277f6bb86f4834a753a2555eaea1deaa97be552f3ad1d",
-    "tests/regression/checks.py": "7fd9f290b4bcf1c70c7ce62d6e6059ea784786f8656344aa754316ab4e88d121",
+    "tests/regression/checks.py": "f5969d27e5905fc8cb0b9218dc70f9893a6667cdbcf110ac10ec08e75edfae7f",
     "tests/regression/compare.py": "22da5f55312fdda28a143cbcd7cb3e02c89cce4f71a0658a8fa513f1a2947680",
     "tests/regression/entry.mjs": "6a43c2c393443665e6365dba7dc6eef1a39dbb1c29a0da1a8ea99d4455f11d74",
     "tests/regression/reporter.mjs": "b5953c87e82437cd3b89abefe8e413426ecd0760f93e424a1a87de774d95e77d",

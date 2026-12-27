@@ -26,7 +26,7 @@
 
 [复制安装源地址](https://chosenecho.github.io/try-together-index/) · [让 AI 用命令行安装](https://github.com/ChosenEcho/try-together/blob/main/document/install-ai.md)
 
-适用于 DeepSeek Harness Web 对话界面。当前源码声明兼容 `0.3.0-rc.1` 至 `0.3.0-rc.5`（含）。
+适用于 DeepSeek Harness Web 对话界面。本版仅支持 `0.4.0-rc.1`。
 
 **从「澄清需求」迁移**时，请先停用并卸载旧包 `dsh-clarify` 和本地副本（如 `@local/dsh-clarify`）。从 2.0.0 起包名改为 `dsh-clarify-together`，旧包不会自动升级。请勿并装，以免出现重复按钮。
 
