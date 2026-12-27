@@ -30,7 +30,7 @@ Questions and wording vary with your draft, recent conversation and model.
 
 [Copy index URL](https://chosenecho.github.io/try-together-index/) · [AI installation guide (中文)](https://github.com/ChosenEcho/try-together/blob/main/document/install-ai.md)
 
-The plugin runs in the DeepSeek Harness web conversation interface. The current source declares support for `0.3.0-rc.1` through `0.3.0-rc.5`, inclusive.
+The plugin runs in the DeepSeek Harness web conversation interface. This release requires DSH `0.4.0-rc.1` exactly.
 
 **Migrating from Clarify request?** Disable and uninstall `dsh-clarify` and any local copies such as `@local/dsh-clarify` first. The package name changed to `dsh-clarify-together` in 2.0.0. The old package will not upgrade automatically. Running both can cause duplicate buttons.
 
