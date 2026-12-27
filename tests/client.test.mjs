@@ -802,6 +802,32 @@ test('generation failure: dialog stays, answers are kept, error is readable; Bac
   assert.equal(textOf(findOne(treeOf(client), hasClass('dsh-clarify-link'))), '恢复原稿');
 });
 
+test('interrupted reanalysis keeps a manual retry for the same draft only', async () => {
+  const client = createClient();
+  client.setDraftDirectly('请核对交付内容');
+  const fetch = respondWith(
+    { throw: new TypeError('interrupted') },
+    { json: { ok: false, code: 'TIMEOUT' } },
+    { json: { ok: true, kind: 'questions', questions: [audience] } },
+  );
+  client.setFetch(fetch);
+  buttonOf(client).props.onClick();
+  await waitFor(() => findAll(treeOf(client), hasClass('dsh-clarify-toast')).length === 1, 'network alert');
+  assert.equal(textOf(buttonOf(client)), '重试');
+  assert.match(buttonOf(client).props.title, /连接不上/);
+  assert.equal(fetch.calls.length, 1);
+  buttonOf(client).props.onClick();
+  await waitFor(() => buttonOf(client).props.title.includes('超时'), 'timeout hint');
+  assert.equal(textOf(buttonOf(client)), '重试');
+  client.setDraftDirectly('换一个请求');
+  assert.equal(textOf(buttonOf(client)), '澄清');
+  buttonOf(client).props.onClick();
+  await waitFor(() => popoverOf(client)?.props['data-phase'] === 'open', 'fresh questions');
+  assert.equal(fetch.calls.length, 3);
+  assert.equal(fetch.calls[2].body.draft, '换一个请求');
+  assert.deepEqual(client.setDraftCalls, []);
+});
+
 test('analysis error leaves the draft untouched and shows a readable floating alert', async () => {
   const client = createClient();
   const original = '帮我把那个弄好';

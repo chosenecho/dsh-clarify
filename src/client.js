@@ -79,6 +79,7 @@ window.__ModuleLoader__.load({
         backup: '',
         result: '',
         error: null, // translation key for the merge error
+        retry: null, // keep only the failure key and revision, never replay a stored request
         notice: null, // translate the key at render time, including after a language switch
       };
     }
@@ -273,9 +274,11 @@ window.__ModuleLoader__.load({
       editor.focus();
     }
 
-    function dismiss(sessionId) {
+    function dismiss(sessionId, range) {
+      // Each analysis captures a distinct range, even for identical drafts.
+      if (!range || stateFor(sessionId).range !== range) return;
       const view = views.get(sessionId);
-      if (matches(view, stateFor(sessionId).range)) returnFocus(view);
+      if (matches(view, range)) returnFocus(view);
       cancelSession(sessionId);
     }
 
@@ -396,6 +399,14 @@ window.__ModuleLoader__.load({
       controllers.set(sessionId, controller);
       const serial = nextSerial(sessionId);
       setState(sessionId, Object.assign(fresh(), { phase: 'analyzing', draft, range }));
+      function analysisFailed(code) {
+        const key = errorKey({ code });
+        const next = idleWithNotice(errorNotice(key));
+        if (['NETWORK', 'TIMEOUT', 'UPSTREAM'].includes(code)) {
+          next.retry = { key, draftRev: range.draftRev };
+        }
+        setState(sessionId, next);
+      }
       try {
         const res = await postJson({ sessionId, draft }, controller.signal);
         if (serial !== serials.get(sessionId)) return;
@@ -418,11 +429,11 @@ window.__ModuleLoader__.load({
           setState(sessionId, idleWithNotice(errorNotice(errorKey({ code: 'BAD_OUTPUT' }))));
           return;
         }
-        setState(sessionId, idleWithNotice(errorNotice(errorKey(res))));
+        analysisFailed(res.code);
       } catch (error) {
         if (serial !== serials.get(sessionId) || controller.signal.aborted) return;
         controllers.delete(sessionId);
-        setState(sessionId, idleWithNotice(errorNotice(errorKey({ code: 'NETWORK' }))));
+        analysisFailed('NETWORK');
       }
     }
 
@@ -610,7 +621,8 @@ window.__ModuleLoader__.load({
       const generating = state.phase === 'generating';
       const dialogOpen = analyzing || state.phase === 'open' || generating || state.phase === 'copy';
       const staleDraft = (dialogOpen || state.phase === 'done') && !matches(view, state.range);
-      const notice = state.notice;
+      const retry = state.retry && state.retry.draftRev === input?.draftRev ? state.retry : null;
+      const notice = state.retry && !retry ? null : state.notice;
       const needsOverlay = dialogOpen || notice !== null;
 
       // Browser-only placement: center the dialog on the button's center line,
@@ -702,12 +714,12 @@ window.__ModuleLoader__.load({
                 .some(layer => layer.getClientRects().length)) {
             event.preventDefault();
             event.stopImmediatePropagation();
-            dismiss(sessionId);
+            if (!event.repeat) dismiss(sessionId, state.range);
           }
         };
         document.addEventListener('keydown', onKeyDown);
         return () => document.removeEventListener('keydown', onKeyDown);
-      }, [sessionId, dialogOpen]);
+      }, [sessionId, dialogOpen, state.range]);
 
       // Non-success toasts (enough / changed / error) dismiss themselves.
       React.useEffect(() => {
@@ -730,7 +742,7 @@ window.__ModuleLoader__.load({
       const empty = !snapshot(view);
       const showRevert = state.phase === 'done' && !staleDraft;
       const disabled = dialogOpen || empty;
-      const label = t('button');
+      const label = t(retry && !disabled ? 'retry' : 'button');
       const title = analyzing
         ? t('analyzingTitle')
         : generating
@@ -741,7 +753,7 @@ window.__ModuleLoader__.load({
               ? t('err_COMMAND')
               : empty
               ? t('needDraft')
-              : t('buttonTitle');
+              : retry ? t(retry.key) : t('buttonTitle');
       const position = { n: state.step + 1, total: state.questions.length };
       const liveText = analyzing
         ? t('annAnalyzing')
@@ -772,7 +784,7 @@ window.__ModuleLoader__.load({
         className: 'dsh-clarify-x',
         'aria-label': t('close'),
         title: t('close'),
-        onClick: () => dismiss(sessionId),
+        onClick: () => dismiss(sessionId, state.range),
       }, icon('close')) : null;
 
       if (analyzing || generating) {
@@ -873,7 +885,7 @@ window.__ModuleLoader__.load({
           h('button', {
             type: 'button',
             className: 'dsh-clarify-cancel',
-            onClick: () => dismiss(sessionId),
+            onClick: () => dismiss(sessionId, state.range),
           }, t('cancel')),
           h('span', { className: 'dsh-clarify-pop-grow' }),
           state.step > 0

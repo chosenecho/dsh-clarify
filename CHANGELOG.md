@@ -2,6 +2,10 @@
 
 ## Unreleased · alpha
 
+- Keep a manual retry available on the same draft after an interrupted analysis, timeout or upstream failure.
+
+- Keep a reopened clarification active when an earlier dialog’s close handler runs or a held Escape key repeats.
+
 - Distinguish questions awaiting an answer, answers being incorporated and a confirmed draft update in all eight languages. Return focus to the editor only while Clarify retains focus.
 
 - Target DSH `0.4.0-alpha.2` and read the public model selection projection with the existing route priority.

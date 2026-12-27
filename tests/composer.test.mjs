@@ -31,7 +31,7 @@ function composer(draft = '听写定稿') {
       ? type(props) : { type, props, children: children.flat(Infinity) },
     useRef: current => ({ current: host.refIndex++ === 0 ? host.root ?? current : current }), useState: value => [value, () => {}],
     useCallback: fn => fn, useSyncExternalStore: (_, get) => get(),
-    useLayoutEffect: fn => effects.push(fn), useEffect() {},
+    useLayoutEffect: fn => effects.push(fn), useEffect(fn) { if (host.keyboard) effects.push(fn); },
   };
   const plugin = definition.factory(() => React);
   plugin.apply({
@@ -277,6 +277,77 @@ test('cancel and session teardown discard delayed suggestions with quotes and at
     assert.equal(c.get('link'), undefined);
     assert.equal(c.get('popover'), undefined);
   }
+});
+
+test('a stale close cannot abort a reopened round and reversed replies preserve the latest question', async () => {
+  const c = composer('甲 乙 听写定稿');
+  c.input.quotes = [{ offset: 0, length: 1 }, { offset: 2, length: 1 }];
+  const original = structuredClone(c.input);
+  const analysis = Promise.withResolvers(), rewrite = Promise.withResolvers();
+  const questions = text => ({ ok: true, kind: 'questions', questions: [{ ...question, question: text }] });
+  const replies = [analysis.promise, questions('第二轮'), rewrite.promise, questions('第三轮')];
+  c.reply = n => replies[n - 1];
+  c.get('btn').props.onClick();
+  await tick();
+  const oldClose = c.get('x').props.onClick;
+  oldClose();
+  await c.answer();
+  assert.equal(c.get('popover').props['data-phase'], 'generating');
+  c.get('x').props.onClick();
+  c.get('btn').props.onClick();
+  oldClose();
+  assert.deepEqual(c.calls.map(call => call.signal.aborted), [true, false, true, false]);
+  await tick();
+  assert.equal(c.get('qtext').children[0], '第三轮');
+  rewrite.resolve(clear);
+  await tick();
+  analysis.resolve(questions('第一轮'));
+  await tick();
+  assert.equal(c.get('qtext').children[0], '第三轮');
+  assert.equal(c.get('primary').props.disabled, true);
+  assert.deepEqual(c.calls.map(call => call.body.draft), Array(4).fill('听写定稿'));
+  assert.deepEqual(c.input, original);
+  assert.deepEqual(c.writes, []);
+});
+
+test('holding Escape through reopen cannot cancel the new questions or refocus the editor', async () => {
+  const c = composer();
+  let keydown, focused = 0;
+  const editor = {
+    isContentEditable: true, matches: () => false, querySelectorAll: () => [],
+    children: [{ nodeType: 3, nodeValue: c.input.draft }],
+    getClientRects: () => [1], focus() { focused++; },
+  };
+  const card = { querySelector: selector => selector === '[data-composer-input]' ? editor : null };
+  c.root = { closest: selector => selector === '[data-composer-card]' ? card : null,
+    contains: active => active === c.root };
+  c.keyboard = true;
+  delete c.sandbox.window; // Render inline while exercising the document listener.
+  c.sandbox.MutationObserver = class { observe() {} disconnect() {} };
+  c.sandbox.document = {
+    activeElement: c.root, hasFocus: () => true, querySelector: () => null, querySelectorAll: () => [],
+    addEventListener(type, fn) { if (type === 'keydown') keydown = fn; },
+    removeEventListener() {},
+  };
+  function escape(repeat) {
+    let stopped = false;
+    keydown({ key: 'Escape', repeat, preventDefault() {}, stopImmediatePropagation() { stopped = true; } });
+    assert.equal(stopped, true);
+  }
+  c.reply = () => ({ ok: true, kind: 'questions', questions: [question] });
+  c.get('btn').props.onClick();
+  c.get('popover');
+  escape(false);
+  assert.equal(focused, 1);
+  c.get('btn').props.onClick();
+  await tick();
+  assert.equal(c.get('popover').props['data-phase'], 'open');
+  escape(true);
+  assert.equal(focused, 1);
+  assert.ok(c.get('choice'));
+  escape(false);
+  assert.equal(c.get('popover'), undefined);
+  assert.equal(focused, 2);
 });
 
 function wideActivity(c) {
