@@ -78,7 +78,7 @@
 
 ## 开发与维护
 
-[开发文档](https://github.com/ChosenEcho/dsh-clarify/blob/main/docs/README.md) · [国际化维护指南](docs/I18N.md) · [更新记录](CHANGELOG.md) · [MIT 许可证](LICENSE)
+[开发文档](https://github.com/ChosenEcho/dsh-clarify/blob/main/docs/README.md) · [国际化维护指南](docs/I18N.md) · [更新记录](CHANGELOG.md) · [MITNC-1.1（No Capture）](LICENSE)
 
 服务端入口为 `index.js`。修改 `src/client.js` 和 `src/i18n/` 后构建生成根目录的 `client.js`。插件名称和描述位于 `locale/`。安装包已包含构建产物，无需另装运行时依赖。
 

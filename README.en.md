@@ -84,7 +84,7 @@ When you [report an issue](https://github.com/ChosenEcho/try-together/issues/new
 
 ## Development and maintenance
 
-[Developer docs (Chinese)](https://github.com/ChosenEcho/dsh-clarify/blob/main/docs/README.md) · [Localization guide](docs/I18N.md) · [Changelog](CHANGELOG.md) · [MIT License](LICENSE)
+[Developer docs (Chinese)](https://github.com/ChosenEcho/dsh-clarify/blob/main/docs/README.md) · [Localization guide](docs/I18N.md) · [Changelog](CHANGELOG.md) · [MITNC-1.1 (No Capture)](LICENSE)
 
 The server entry point is `index.js`. Edit `src/client.js` and `src/i18n/`, then build to generate the root `client.js`. Plugin titles and descriptions live in `locale/`. The release package includes the built client and needs no additional runtime dependencies.
 
