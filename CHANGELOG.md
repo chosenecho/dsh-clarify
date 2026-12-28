@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.1.1] - 2026-12-28 · 一起说清 / Clarify Together
+
+- Holding Esc now closes only the topmost layer. Release and press Esc again to close the next layer.
+
 ## [2.1.0] - 2026-12-27 · 一起说清 / Clarify Together
 
 - Requires DSH `0.4.0-rc.1` exactly. DSH 0.3 is no longer supported.

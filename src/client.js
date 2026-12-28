@@ -697,7 +697,7 @@ window.__ModuleLoader__.load({
                 .some(layer => layer.getClientRects().length)) {
             event.preventDefault();
             event.stopImmediatePropagation();
-            dismiss(sessionId);
+            if (!event.repeat) dismiss(sessionId);
           }
         };
         document.addEventListener('keydown', onKeyDown);

@@ -11,6 +11,7 @@ const clear = { ok: true, kind: 'clear', text: '生成网页' };
 function composer(draft = '听写定稿') {
   const input = { draft, phase: 'plain', draftRev: 7, occurrences: [], attachmentIds: ['b', 'a'] };
   const calls = [], writes = [], copies = [], effects = [], cleanups = [];
+  const passive = [], disposers = [];
   let render, definition;
   const host = {
     input, calls, writes, copies,
@@ -31,7 +32,8 @@ function composer(draft = '听写定稿') {
       ? type(props) : { type, props, children: children.flat(Infinity) },
     useRef: current => ({ current: host.refIndex++ === 0 ? host.root ?? current : current }), useState: value => [value, () => {}],
     useCallback: fn => fn, useSyncExternalStore: (_, get) => get(),
-    useLayoutEffect: fn => effects.push(fn), useEffect() {},
+    useLayoutEffect: fn => effects.push(fn),
+    useEffect(fn) { if (sandbox.document) passive.push(fn); },
   };
   const plugin = definition.factory(() => React);
   plugin.apply({
@@ -65,6 +67,12 @@ function composer(draft = '听写定稿') {
       const cleanup = effect();
       if (cleanup) cleanups.push(cleanup);
     }
+    // Replace document listeners on each simulated render, including close and reopen.
+    for (const dispose of disposers.splice(0)) dispose();
+    for (const effect of passive.splice(0)) {
+      const dispose = effect();
+      if (dispose) disposers.push(dispose);
+    }
     return find(tree, name);
   }
   async function answer() {
@@ -75,7 +83,7 @@ function composer(draft = '听写定稿') {
     await tick();
   }
   return Object.assign(host, { get, actions, answer, sandbox, api: plugin.__test,
-    leave() { for (const cleanup of cleanups.splice(0)) cleanup(); } });
+    leave() { for (const cleanup of [...disposers.splice(0), ...cleanups.splice(0)]) cleanup(); } });
 }
 
 test('native quote previews are opaque even when absent from InputState.occurrences', () => {
@@ -198,6 +206,111 @@ test('IME owns Enter and Escape, ordinary Enter stays inside the answer field', 
   assert.equal(prevented, 1);
   assert.equal(stopped, 3);
   assert.equal(c.calls.length, 1);
+});
+
+function keyboardComposer() {
+  const c = composer();
+  const doc = new EventTarget();
+  const editor = {
+    isContentEditable: true, matches: () => false, querySelectorAll: () => [],
+    children: [{ nodeType: 3, nodeValue: c.input.draft }],
+    getClientRects: () => [1], focus() { doc.activeElement = editor; },
+  };
+  const card = { querySelector: s => s === '[data-composer-input]' ? editor : null };
+  c.root = { closest: s => s === '[data-composer-card]' ? card : null, contains: el => el === c.root };
+  delete c.sandbox.window; // Keep inline rendering while exercising the document listener.
+  c.sandbox.MutationObserver = class { observe() {} disconnect() {} };
+  c.sandbox.document = Object.assign(doc, {
+    activeElement: c.root, hasFocus: () => true, querySelector: () => null,
+    querySelectorAll: s => c.menu && s.includes('[role="menu"]') ? [{ getClientRects: () => [1] }] : [],
+  });
+  c.escape = ({ handled, ...props } = {}) => {
+    const event = Object.assign(new Event('keydown', { cancelable: true }), { key: 'Escape', repeat: false }, props);
+    if (handled) event.preventDefault();
+    doc.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  c.release = () => doc.dispatchEvent(Object.assign(new Event('keyup'), { key: 'Escape' }));
+  c.reply = () => ({ ok: true, kind: 'questions', questions: [question] });
+  return Object.assign(c, { doc, editor });
+}
+
+test('held Escape leaves the answered question open after the host menu closes', async () => {
+  const c = keyboardComposer();
+  c.get('btn').props.onClick();
+  await tick();
+  c.get('input').props.onChange({ target: { value: '网页' } });
+  const menuButton = {};
+  c.doc.activeElement = menuButton;
+  c.menu = true;
+  assert.equal(c.escape(), false);
+  c.menu = false;
+  assert.equal(c.get('input').props.value, '网页');
+  assert.equal(c.escape({ repeat: true }), true);
+  assert.equal(c.get('input')?.props.value, '网页');
+  assert.equal(c.doc.activeElement, menuButton);
+  c.release();
+  assert.equal(c.escape(), true);
+  assert.equal(c.get('popover'), undefined);
+  assert.equal(c.doc.activeElement, menuButton);
+  assert.equal(c.calls.length, 1);
+  assert.deepEqual(c.writes, []);
+});
+
+for (const phase of ['during analysis', 'after answering']) {
+  test('held Escape preserves a reopened round ' + phase, async () => {
+    const c = keyboardComposer();
+    c.get('btn').props.onClick();
+    await tick();
+    assert.ok(c.get('choice'));
+    assert.equal(c.escape(), true);
+    assert.equal(c.get('popover'), undefined);
+    assert.equal(c.doc.activeElement, c.editor);
+    c.doc.activeElement = c.root;
+    const pending = phase === 'during analysis' ? Promise.withResolvers() : null;
+    if (pending) c.reply = () => pending.promise;
+    c.get('btn').props.onClick();
+    await tick();
+    if (pending) {
+      assert.equal(c.get('popover').props['data-phase'], 'analyzing');
+    } else {
+      c.get('choice').props.onChange();
+      assert.equal(c.get('choice').props.checked, true);
+    }
+    assert.equal(c.escape({ repeat: true }), true);
+    assert.equal(c.calls[1].signal.aborted, false);
+    assert.equal(c.doc.activeElement, c.root);
+    if (pending) assert.equal(c.get('popover')?.props['data-phase'], 'analyzing');
+    else assert.equal(c.get('choice')?.props.checked, true);
+    c.release();
+    assert.equal(c.escape(), true);
+    assert.equal(c.get('popover'), undefined);
+    if (pending) {
+      assert.equal(c.calls[1].signal.aborted, true);
+      pending.resolve({ ok: true, kind: 'questions', questions: [question] });
+      await tick();
+      assert.equal(c.get('popover'), undefined);
+    }
+    assert.equal(c.doc.activeElement, c.editor);
+    assert.equal(c.calls.length, 2);
+    assert.deepEqual(c.writes, []);
+  });
+}
+
+test('the document Escape listener defers to IME and previously handled keys', async () => {
+  const c = keyboardComposer();
+  c.get('btn').props.onClick();
+  await tick();
+  assert.ok(c.get('choice'));
+  for (const props of [{ isComposing: true }, { keyCode: 229 }, { handled: true }]) {
+    assert.equal(c.escape(props), !!props.handled);
+    c.release();
+    assert.ok(c.get('choice'));
+    assert.equal(c.doc.activeElement, c.root);
+  }
+  assert.equal(c.escape(), true);
+  assert.equal(c.get('popover'), undefined);
+  assert.deepEqual(c.writes, []);
 });
 
 test('visible composer receives focus only while clarification still owns it', () => {
