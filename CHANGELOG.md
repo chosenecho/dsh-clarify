@@ -1,9 +1,15 @@
 # Changelog
 
-## [Unreleased]
+## [2.2.0] - 2026-12-29 · 一起说清 / Clarify Together
 
-- Draft rewrite can use the shared auxiliary model or a specific model through DSH settings. It defaults to the conversation model. Questions and format repair still use the conversation model.
-- If model settings cannot be verified, the draft and answers remain available for a manual retry.
+### Added
+
+- Choose the shared auxiliary model or a specific model for **Update draft** in the plugin settings. New installations and upgrades default to the conversation model. Questions and format repair still use the conversation model.
+- If the plugin cannot verify which model should receive the rewrite request, it stops before sending the text and keeps your draft and answers for a manual retry.
+
+### Changed
+
+- The license for this release is [MITNC-1.1 (No Capture)](LICENSE).
 
 ## [2.1.1] - 2026-12-28 · 一起说清 / Clarify Together
 
@@ -53,5 +59,6 @@
 
 - The clarification popover no longer blocks the language menu in Harness settings.
 
+[2.2.0]: https://github.com/chosenecho/dsh-clarify/compare/v2.1.1...v2.2.0
 [1.2.1]: https://github.com/chosenecho/dsh-clarify/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/ChosenEcho/dsh-clarify/releases/tag/v1.2.0
