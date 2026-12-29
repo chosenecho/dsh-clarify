@@ -7,14 +7,15 @@ const bundle = readFileSync(new URL('../client.js', import.meta.url), 'utf8');
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const question = { question: '如何交付？', options: ['网页', '图片'] };
 const clear = { ok: true, kind: 'clear', text: '生成网页' };
+const nodeText = node => typeof node === 'string' ? node : (node?.children ?? []).map(nodeText).join('');
 
-function composer(draft = '听写定稿') {
-  const input = { draft, phase: 'plain', draftRev: 7, occurrences: [], attachmentIds: ['b', 'a'] };
-  const calls = [], writes = [], copies = [], effects = [], cleanups = [];
+function composer(draft = '听写定稿', overrides = {}) {
+  const input = { draft, phase: 'plain', draftRev: 7, occurrences: [], attachmentIds: ['b', 'a'], ...overrides };
+  const calls = [], writes = [], copies = [], sends = [], effects = [], cleanups = [];
   const passive = [], disposers = [];
   let render, definition;
   const host = {
-    input, calls, writes, copies,
+    input, calls, writes, copies, sends,
     reply: n => n === 1 ? { ok: true, kind: 'questions', questions: [question] } : clear,
   };
   const sandbox = {
@@ -45,12 +46,27 @@ function composer(draft = '听写定稿') {
     insertText(text, span) {
       writes.push({ text, ...span });
       if (span.draftRev !== input.draftRev) return false;
-      const delta = input.occurrences.reduce((sum, ref) => sum + ref.length - 1, 0);
-      input.draft = input.draft.slice(0, span.start + delta) + text + input.draft.slice(span.end + delta);
+      const refs = [...input.occurrences].sort((a, b) => a.offset - b.offset);
+      const toRaw = (index) => {
+        let rawCursor = 0;
+        let docCursor = 0;
+        for (const ref of refs) {
+          const gap = ref.offset - rawCursor;
+          if (index <= docCursor + gap) return rawCursor + (index - docCursor);
+          docCursor += gap;
+          if (index <= docCursor + 1) return ref.offset + (index === docCursor + 1 ? ref.length : 0);
+          docCursor += 1;
+          rawCursor = ref.offset + ref.length;
+        }
+        return rawCursor + (index - docCursor);
+      };
+      const start = toRaw(span.start);
+      const end = toRaw(span.end);
+      input.draft = input.draft.slice(0, start) + text + input.draft.slice(end);
       input.draftRev++;
       return true;
     },
-    submit() { assert.fail('unexpected send'); },
+    submit(...args) { sends.push(args); assert.fail('unexpected send'); },
     setDraft() { assert.fail('unsafe replacement'); },
   };
   function find(node, name) {
@@ -106,6 +122,44 @@ test('native quote previews are opaque even when absent from InputState.occurren
   assert.equal(api.readDraft(input, editor), null);
 });
 
+test('DOM reading rejects stale text, mismatched chips, blocked nodes and non-plain phases', () => {
+  const { api } = composer();
+  const atom = attr => ({ matches: selector => selector.includes(attr) });
+  const plainEditor = text => ({
+    isContentEditable: true, matches: () => false,
+    children: [{ nodeType: 3, nodeValue: text }],
+    querySelectorAll: () => [],
+  });
+  const baseInput = { draft: '草稿', phase: 'plain', draftRev: 7, occurrences: [], attachmentIds: ['b', 'a'] };
+  const readable = api.readDraft(baseInput, plainEditor('草稿'));
+  assert.equal(readable.draft, '草稿');
+  assert.equal(readable.start, 0);
+  assert.equal(readable.end, 2);
+  assert.equal(readable.draftRev, 7);
+  assert.equal(readable.structure, JSON.stringify([['b', 'a'], []]));
+  assert.equal(api.readDraft(baseInput, plainEditor('旧草稿')), null);
+  assert.equal(api.readDraft({ ...baseInput, phase: 'sending' }, plainEditor('草稿')), null);
+  assert.equal(api.readDraft({ ...baseInput, phase: 'claimed' }, plainEditor('草稿')), null);
+  const chip = atom('data-composer-chip');
+  const mismatchedChip = {
+    isContentEditable: true, matches: () => false, children: [chip],
+    querySelectorAll: selector => (selector.includes('data-composer-chip') ? [chip] : []),
+  };
+  assert.equal(api.readDraft({ ...baseInput, draft: '@file' }, mismatchedChip), null);
+  const staleDom = {
+    isContentEditable: true, matches: () => false,
+    children: [chip, { nodeType: 3, nodeValue: '  草稿' }],
+    querySelectorAll: selector => (selector.includes('data-composer-chip') ? [chip] : []),
+  };
+  assert.equal(api.readDraft({ ...baseInput, draft: '@file 别的', occurrences: [{ occurrenceId: 'f', offset: 0, length: 5 }] }, staleDom), null);
+  const blocked = {
+    isContentEditable: true, matches: () => false,
+    children: [{ matches: selector => selector.includes('data-composer-command') }],
+    querySelectorAll: () => [],
+  };
+  assert.equal(api.readDraft(baseInput, blocked), null);
+});
+
 test('revision-guarded update and one restore preserve native references, separators and ordered attachments', async () => {
   const c = composer('@file  听写定稿');
   const ref = { occurrenceId: 'f', offset: 0, length: 5, source: 'file', ref: 'a.pdf' };
@@ -119,9 +173,28 @@ test('revision-guarded update and one restore preserve native references, separa
   restore();
   assert.equal(c.input.draft, '@file  听写定稿');
   assert.equal(c.writes.length, 2);
+  assert.deepEqual(c.writes[1], { text: '听写定稿', start: 3, end: 7, draftRev: 8 });
   assert.equal(c.input.occurrences[0], ref);
   assert.deepEqual(c.input.attachmentIds, ['b', 'a']);
   assert.equal(c.get('link'), undefined);
+  assert.deepEqual(c.sends, []);
+});
+
+test('single request after a trailing reference is updated in place without disturbing the reference', async () => {
+  const c = composer('听写定稿@file');
+  const ref = { occurrenceId: 'f', offset: 4, length: 5, source: 'file', ref: 'a.pdf' };
+  c.input.occurrences.push(ref);
+  await c.answer();
+  assert.deepEqual(c.calls.map(call => call.body.draft), ['听写定稿', '听写定稿']);
+  assert.deepEqual(c.writes, [{ text: '生成网页', start: 0, end: 4, draftRev: 7 }]);
+  assert.equal(c.input.draft, '生成网页@file');
+  assert.equal(c.input.occurrences[0], ref);
+  c.get('link').props.onClick();
+  assert.equal(c.input.draft, '听写定稿@file');
+  assert.deepEqual(c.writes[1], { text: '听写定稿', start: 0, end: 4, draftRev: 8 });
+  assert.equal(c.input.occurrences[0], ref);
+  assert.equal(c.get('link'), undefined);
+  assert.deepEqual(c.sends, []);
 });
 
 test('split request copies only the suggestion, without replacing intervening references', async () => {
@@ -134,6 +207,7 @@ test('split request copies only the suggestion, without replacing intervening re
   assert.deepEqual(c.copies, ['生成网页']);
   assert.equal(c.input.draft, '设计@file首页');
   assert.deepEqual(c.writes, []);
+  assert.deepEqual(c.sends, []);
 });
 
 test('missing, throwing or refusing insertion never claims success, clipboard denial permits manual copy', async () => {
@@ -143,12 +217,64 @@ test('missing, throwing or refusing insertion never claims success, clipboard de
     c.sandbox.navigator.clipboard = null;
     await c.answer();
     assert.equal(c.get('link'), undefined);
-    assert.equal(c.get('popover').props['data-phase'], 'copy');
-    if (action) assert.match(c.get('qhead').children[0], /Could not update/);
+    const popover = c.get('popover');
+    assert.equal(popover.props['data-phase'], 'copy');
+    assert.equal(popover.props['aria-label'], 'Copy suggestion');
+    assert.equal(nodeText(c.get('primary')), 'Copy suggestion');
+    assert.equal(c.get('qhead').children[0], action ? 'Could not update the draft. Original unchanged.' : 'Original draft unchanged');
     await c.get('primary').props.onClick();
     assert.equal(c.get('pop-body').children[1].props.value, clear.text);
     assert.equal(c.input.draft, '听写定稿');
+    assert.deepEqual(c.copies, []);
+    assert.deepEqual(c.sends, []);
   }
+});
+
+test('copied suggestion closes the offer, reports success and never changes the draft', async () => {
+  for (const action of [undefined, () => false, () => { throw Error(); }]) {
+    const c = composer();
+    c.actions.insertText = action;
+    await c.answer();
+    assert.equal(c.get('popover').props['data-phase'], 'copy');
+    await c.get('primary').props.onClick();
+    assert.deepEqual(c.copies, [clear.text]);
+    assert.equal(c.input.draft, '听写定稿');
+    assert.deepEqual(c.writes, []);
+    assert.equal(c.get('link'), undefined);
+    assert.equal(c.get('popover'), undefined);
+    const toast = c.get('toast');
+    assert.equal(nodeText(toast), 'Suggestion copied');
+    assert.equal(toast.props.role, 'status');
+    assert.equal(toast.props['data-tone'], 'info');
+    assert.deepEqual(c.sends, []);
+  }
+});
+
+test('refused restore keeps the updated draft and revert offer, reports failure and can be retried', async () => {
+  const c = composer();
+  await c.answer();
+  assert.equal(c.input.draft, '生成网页');
+  const restore = c.get('link').props.onClick;
+  const workingInsert = c.actions.insertText;
+  c.actions.insertText = (text, span) => {
+    c.writes.push({ text, ...span, refused: true });
+    return false;
+  };
+  restore();
+  assert.equal(c.input.draft, '生成网页');
+  assert.equal(c.writes.length, 2);
+  assert.ok(c.get('link'));
+  const toast = c.get('toast');
+  assert.equal(nodeText(toast), 'Could not restore the draft');
+  assert.equal(toast.props['data-tone'], 'error');
+  assert.equal(c.calls.length, 2);
+  c.actions.insertText = workingInsert;
+  restore();
+  assert.equal(c.input.draft, '听写定稿');
+  assert.equal(c.writes.length, 3);
+  assert.equal(c.get('link'), undefined);
+  assert.equal(c.get('popover'), undefined);
+  assert.deepEqual(c.sends, []);
 });
 
 test('same-text revision, reordered attachments and sending discard late updates and copy offers', async () => {
@@ -166,32 +292,150 @@ test('same-text revision, reordered attachments and sending discard late updates
     assert.deepEqual(c.writes, []);
     assert.equal(c.get('popover'), undefined);
     assert.equal(c.get('link'), undefined);
+    assert.deepEqual(c.sends, []);
   }
 });
 
-test('editing back to identical text, session teardown or a new round retires restore', async () => {
-  for (const reason of ['edit', 'leave', 'restart']) {
+test('editing back to identical text, sending, attachment or reference changes, session teardown and a new round retire restore', async () => {
+  for (const reason of ['edit', 'send', 'attachment', 'reference', 'leave', 'restart']) {
     const c = composer();
     await c.answer();
     const restore = c.get('link').props.onClick;
     if (reason === 'edit') c.input.draftRev += 2;
+    if (reason === 'send') c.input.phase = 'sending';
+    if (reason === 'attachment') c.input.attachmentIds.reverse();
+    if (reason === 'reference') c.input.occurrences.push({ occurrenceId: 'late', offset: 0, length: 1 });
     if (reason === 'leave') { c.leave(); c.get('btn', 'B'); }
     if (reason === 'restart') c.get('btn').props.onClick();
-    assert.equal(c.get('link'), undefined);
+    assert.equal(c.get('link'), undefined, reason);
     restore();
-    assert.equal(c.writes.length, 1);
+    assert.equal(c.writes.length, 1, reason);
+    assert.equal(c.input.draft, '生成网页', reason);
+    assert.deepEqual(c.sends, [], reason);
   }
 });
 
-test('commands, long requests, attachments alone and references alone never reach the model', () => {
-  for (const text of ['  /help', '😀'.repeat(8001), ' ', '@file']) {
-    const c = composer(text);
-    if (text === '@file') c.input.occurrences.push({ offset: 0, length: 5 });
-    const button = c.get('btn');
-    if (text === ' ' || text === '@file') assert.equal(button.props.disabled, true);
-    button.props.onClick();
-    assert.equal(c.calls.length, 0);
+test('replacing a reference identity with identical text and range discards pending updates and retires restore', async () => {
+  const makeReference = () => ({ occurrenceId: 'f', offset: 0, length: 5, source: 'file', ref: 'a.pdf' });
+  const variants = [
+    ref => ({ ...ref, occurrenceId: 'f2' }),
+    ref => ({ ...ref, source: 'memo' }),
+    ref => ({ ...ref, ref: 'b.pdf' }),
+  ];
+  for (const replace of variants) {
+    const pending = composer('@file  听写定稿');
+    const pendingRef = makeReference();
+    pending.input.occurrences.push(pendingRef);
+    const reply = pending.reply;
+    let resolve;
+    pending.reply = n => n === 1 ? reply(n) : new Promise(done => { resolve = done; });
+    await pending.answer();
+    assert.equal(pending.calls.length, 2);
+    assert.equal(pending.calls[1].body.draft, '听写定稿');
+    const beforePending = pending.api.readDraft(pending.input);
+    assert.equal(beforePending.draft, '听写定稿');
+    pending.input.occurrences[0] = replace(pendingRef);
+    assert.equal(pending.input.occurrences.length, 1);
+    assert.equal(pending.input.occurrences[0].offset, pendingRef.offset);
+    assert.equal(pending.input.occurrences[0].length, pendingRef.length);
+    const afterPending = pending.api.readDraft(pending.input);
+    assert.equal(afterPending.draft, beforePending.draft);
+    assert.equal(afterPending.start, beforePending.start);
+    assert.equal(afterPending.end, beforePending.end);
+    assert.equal(afterPending.draftRev, beforePending.draftRev);
+    assert.notEqual(afterPending.structure, beforePending.structure);
+    pending.get('btn');
+    assert.equal(pending.calls[1].signal.aborted, true);
+    resolve(clear);
+    await tick();
+    assert.deepEqual(pending.writes, []);
+    assert.equal(pending.input.draft, '@file  听写定稿');
+    assert.equal(pending.get('popover'), undefined);
+    assert.equal(pending.get('link'), undefined);
+    assert.deepEqual(pending.sends, []);
+
+    const done = composer('@file  听写定稿');
+    const doneRef = makeReference();
+    done.input.occurrences.push(doneRef);
+    await done.answer();
+    assert.equal(done.input.draft, '@file  生成网页');
+    const restore = done.get('link').props.onClick;
+    const beforeRestore = done.api.readDraft(done.input);
+    assert.equal(beforeRestore.draft, '生成网页');
+    done.input.occurrences[0] = replace(doneRef);
+    assert.equal(done.input.occurrences.length, 1);
+    assert.equal(done.input.occurrences[0].offset, doneRef.offset);
+    assert.equal(done.input.occurrences[0].length, doneRef.length);
+    const afterRestore = done.api.readDraft(done.input);
+    assert.equal(afterRestore.draft, beforeRestore.draft);
+    assert.equal(afterRestore.start, beforeRestore.start);
+    assert.equal(afterRestore.end, beforeRestore.end);
+    assert.equal(afterRestore.draftRev, beforeRestore.draftRev);
+    assert.notEqual(afterRestore.structure, beforeRestore.structure);
+    assert.equal(done.input.draft, '@file  生成网页');
+    assert.equal(done.get('link'), undefined);
+    restore();
+    assert.equal(done.writes.length, 1);
+    assert.equal(done.input.draft, '@file  生成网页');
+    assert.deepEqual(done.sends, []);
   }
+});
+
+test('blank, attachment-only, reference-only and non-editable drafts stay disabled without a request', () => {
+  const cases = [
+    { draft: '' },
+    { draft: '   ' },
+    { draft: '', attachmentIds: ['a'] },
+    { draft: '@file', occurrences: [{ occurrenceId: 'f', offset: 0, length: 5 }], attachmentIds: ['a'] },
+    { draft: '听写定稿', phase: 'sending' },
+    { draft: '听写定稿', phase: 'claimed' },
+  ];
+  for (const overrides of cases) {
+    const c = composer(overrides.draft ?? '', overrides);
+    const button = c.get('btn');
+    assert.equal(button.props.disabled, true, JSON.stringify(overrides));
+    button.props.onClick();
+    assert.equal(c.calls.length, 0, JSON.stringify(overrides));
+    assert.equal(c.get('popover'), undefined, JSON.stringify(overrides));
+    assert.equal(c.input.draft, overrides.draft ?? '', JSON.stringify(overrides));
+  }
+});
+
+test('slash commands and overlong drafts are rejected before calling the model', async () => {
+  const cases = [
+    { draft: '  /help', message: 'Slash commands are not changed. Remove the command prefix first.' },
+    { draft: '😀'.repeat(8001), message: 'The draft is too long (8000 characters max). Split it and try again.' },
+  ];
+  for (const { draft, message } of cases) {
+    const c = composer(draft);
+    const button = c.get('btn');
+    assert.equal(button.props.disabled, false);
+    button.props.onClick();
+    await tick();
+    assert.equal(c.calls.length, 0);
+    assert.equal(c.get('popover'), undefined);
+    assert.equal(c.input.draft, draft);
+    const toast = c.get('toast');
+    assert.equal(toast.props.role, 'alert');
+    assert.equal(toast.props['data-tone'], 'error');
+    assert.equal(nodeText(toast), message);
+  }
+});
+
+test('character limit boundary accepts 8000 characters and ignores slashes inside a request', async () => {
+  const maxDraft = '😀'.repeat(8000);
+  const c = composer(maxDraft);
+  assert.equal(c.get('btn').props.disabled, false);
+  c.get('btn').props.onClick();
+  await tick();
+  assert.equal(c.calls.length, 1);
+  assert.equal(c.calls[0].body.draft, maxDraft);
+  assert.equal(c.get('popover').props['data-phase'], 'open');
+  const withSlash = composer('保留 a/b 与 /api 路径');
+  withSlash.get('btn').props.onClick();
+  await tick();
+  assert.equal(withSlash.calls.length, 1);
+  assert.equal(withSlash.calls[0].body.draft, '保留 a/b 与 /api 路径');
 });
 
 test('IME owns Enter and Escape, ordinary Enter stays inside the answer field', async () => {
@@ -206,6 +450,7 @@ test('IME owns Enter and Escape, ordinary Enter stays inside the answer field', 
   assert.equal(prevented, 1);
   assert.equal(stopped, 3);
   assert.equal(c.calls.length, 1);
+  assert.deepEqual(c.sends, []);
 });
 
 function keyboardComposer() {
@@ -222,7 +467,8 @@ function keyboardComposer() {
   c.sandbox.MutationObserver = class { observe() {} disconnect() {} };
   c.sandbox.document = Object.assign(doc, {
     activeElement: c.root, hasFocus: () => true, querySelector: () => null,
-    querySelectorAll: s => c.menu && s.includes('[role="menu"]') ? [{ getClientRects: () => [1] }] : [],
+    querySelectorAll: s => (c.modal && s.includes('[aria-modal="true"]')) || (c.menu && s.includes('[role="menu"]'))
+      ? [{ getClientRects: () => [1] }] : [],
   });
   c.escape = ({ handled, ...props } = {}) => {
     const event = Object.assign(new Event('keydown', { cancelable: true }), { key: 'Escape', repeat: false }, props);
@@ -255,6 +501,7 @@ test('held Escape leaves the answered question open after the host menu closes',
   assert.equal(c.doc.activeElement, menuButton);
   assert.equal(c.calls.length, 1);
   assert.deepEqual(c.writes, []);
+  assert.deepEqual(c.sends, []);
 });
 
 for (const phase of ['during analysis', 'after answering']) {
@@ -294,10 +541,11 @@ for (const phase of ['during analysis', 'after answering']) {
     assert.equal(c.doc.activeElement, c.editor);
     assert.equal(c.calls.length, 2);
     assert.deepEqual(c.writes, []);
+    assert.deepEqual(c.sends, []);
   });
 }
 
-test('the document Escape listener defers to IME and previously handled keys', async () => {
+test('the document Escape listener defers to IME, visible upper layers and previously handled keys', async () => {
   const c = keyboardComposer();
   c.get('btn').props.onClick();
   await tick();
@@ -308,9 +556,16 @@ test('the document Escape listener defers to IME and previously handled keys', a
     assert.ok(c.get('choice'));
     assert.equal(c.doc.activeElement, c.root);
   }
+  c.modal = true;
+  assert.equal(c.escape(), false);
+  assert.ok(c.get('choice'));
+  assert.equal(c.doc.activeElement, c.root);
+  c.modal = false;
+  c.release();
   assert.equal(c.escape(), true);
   assert.equal(c.get('popover'), undefined);
   assert.deepEqual(c.writes, []);
+  assert.deepEqual(c.sends, []);
 });
 
 test('visible composer receives focus only while clarification still owns it', () => {
@@ -327,6 +582,32 @@ test('visible composer receives focus only while clarification still owns it', (
   editor.getClientRects = () => [];
   c.api.returnFocus(view);
   assert.equal(focused, 1);
+  editor.getClientRects = () => [1];
+  doc.activeElement = root;
+  doc.hasFocus = () => false;
+  c.api.returnFocus(view);
+  assert.equal(focused, 1);
+  doc.hasFocus = () => true;
+  doc.querySelector = selector => selector === '[aria-modal="true"]' ? {} : null;
+  c.api.returnFocus(view);
+  assert.equal(focused, 1);
+});
+
+test('live revision mismatch blocks submitting answers before any merge call or write', async () => {
+  const c = composer();
+  c.get('btn').props.onClick();
+  await tick();
+  c.get('choice').props.onChange();
+  c.actions.captureInsertion = () => ({ draftRev: c.input.draftRev - 1 });
+  c.get('primary').props.onClick();
+  await tick();
+  assert.equal(c.calls.length, 1);
+  assert.deepEqual(c.writes, []);
+  assert.equal(c.input.draft, '听写定稿');
+  assert.equal(c.get('popover'), undefined);
+  assert.equal(c.get('link'), undefined);
+  assert.equal(nodeText(c.get('toast')), 'The draft changed. Clarification closed without overwriting it.');
+  assert.deepEqual(c.sends, []);
 });
 
 function wideActivity(c) {
@@ -369,6 +650,7 @@ test('wide activity blocks stale clicks, aborts analysis and never queues a rest
   await tick();
   assert.equal(c.calls.length, 1);
   assert.equal(c.get('popover'), undefined);
+  assert.deepEqual(c.sends, []);
 });
 
 test('wide activity retires answers, a pending write or an existing restore without changing draft text', async () => {
@@ -395,6 +677,7 @@ test('wide activity retires answers, a pending write or an existing restore with
     assert.equal(c.get('link'), undefined);
     assert.equal(c.get('popover'), undefined);
     assert.equal(c.get('btn').props.disabled, false);
+    assert.deepEqual(c.sends, []);
   }
 });
 
@@ -417,5 +700,6 @@ test('busy activity before observer delivery vetoes write, restore and clipboard
     assert.deepEqual(c.copies, []);
     assert.equal(c.get('link'), undefined);
     assert.equal(c.get('popover'), undefined);
+    assert.deepEqual(c.sends, []);
   }
 });

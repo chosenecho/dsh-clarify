@@ -12,7 +12,7 @@
 
 ## 验证
 
-按[测试说明](testing.md)运行回归，对照[覆盖表](coverage.md)区分自动化检查和可选的真实环境验收。`tests/` 存放用例，`tests/regression/` 提供独立执行器和基线。运行后查看 `.regression/report.json`。
+按[测试说明](testing.md)运行日常工程回归，对照[覆盖表](coverage.md)区分自动化检查与产品体验；产品体验不默认运行，用户要求或改动可能影响体验时必须验证受影响部分。`tests/` 存放用例，`tests/regression/` 提供独立执行器和基线。运行后查看 `.regression/report.json`。
 
 ## 发版
 
