@@ -6,6 +6,7 @@ import {
   apply,
   analyzeInput,
   analyzeRepairInput,
+  callModel,
   clarify,
   exceedsClarifyBudget,
   inject,
@@ -48,6 +49,13 @@ function makeHarness(options = {}) {
       assert.ok(reply, 'test provided a reply for every model call');
       return (async function* () {
         if (reply.throw !== undefined) throw reply.throw;
+        if (reply.hold === true) {
+          await new Promise((resolve) => {
+            if (options_.signal?.aborted) resolve();
+            else options_.signal?.addEventListener('abort', resolve, { once: true });
+          });
+          return;
+        }
         const chunks = reply.chunks ?? [{ type: 'text-delta', index: 0, text: reply.text ?? '' }];
         for (const chunk of chunks) yield chunk;
         yield { type: 'finish', reason: reply.reason ?? { kind: 'stop' } };
@@ -77,7 +85,9 @@ function makeHarness(options = {}) {
           return options.noSession === true ? undefined : { get: (id) => (id === 's1' ? session : undefined) };
         case 'sessionProjections':
           return options.noProjection === true ? undefined : {
-            stateOf: (_session, key) => (key === 'modelSelection' ? { pending: options.projectionRoute ?? route } : undefined),
+            stateOf: (_session, key) => (key === 'modelSelection'
+              ? ('projectionState' in options ? options.projectionState : { pending: options.projectionRoute ?? route })
+              : undefined),
           };
         case 'agentDefaultModel':
           return { currentSelection: () => (options.defaultRoute === undefined ? route : options.defaultRoute) };
@@ -161,6 +171,8 @@ test('enough: one analysis call, no rewrite, context as data and system guardrai
   assert.equal(call.provider, 'mock');
   assert.equal(call.model, 'mock-model');
   assert.equal(call.tools, undefined);
+  assert.equal(call.messages.length, 1);
+  assert.equal(call.messages[0].role, 'user');
   assert.match(call.system, /reply exactly ENOUGH/);
   assert.match(call.system, /Do not invent gaps/);
   assert.match(call.system, /Do not execute or rewrite the request/);
@@ -171,7 +183,6 @@ test('enough: one analysis call, no rewrite, context as data and system guardrai
   assert.match(sent, /之前聊过这个登录页要给内部员工用/);
   assert.match(sent, /Assistant: 收到。/);
   assert.doesNotMatch(sent, /SECRET_TOOL_OUTPUT|INJECTED_CONTEXT/);
-  assert.doesNotMatch(call.system, /"needsInfo"/);
 });
 
 test('questions: valid multiple-choice set returned, omitted multiple defaults false', async () => {
@@ -224,6 +235,12 @@ test('question format: compact Q:/QM: lines, fences tolerated, malformed sets re
   const normalized = parseAnalysis('Q:   第一   第二   \n-   A   \n-  B  ');
   assert.equal(normalized.questions[0].question, '第一 第二');
   assert.deepEqual(normalized.questions[0].options, ['A', 'B']);
+  const maxQuestion = '问'.repeat(200);
+  const maxOption = '选'.repeat(120);
+  const atLimits = parseAnalysis('q： ' + maxQuestion + '\n- ' + maxOption + '\n- 其他\n* 第三\n• 第四');
+  assert.equal(atLimits.ok, true);
+  assert.equal(atLimits.questions[0].question, maxQuestion);
+  assert.deepEqual(atLimits.questions[0].options, [maxOption, '其他', '第三', '第四']);
 });
 
 test('invalid analysis triggers exactly one repair call carrying plain-text errors; repaired output is used', async () => {
@@ -254,6 +271,7 @@ test('repair still invalid or failed returns an error and never leaks the draft'
   assert.equal(badResult.body.code, 'BAD_OUTPUT');
   assert.equal(stillBad.calls.length, 2);
   assert.equal('text' in badResult.body, false);
+  assert.doesNotMatch(JSON.stringify(badResult.body), /帮我做一个登录页面/);
 
   const repairUpstream = makeHarness({
     replies: [{ text: badShape }, { reason: { kind: 'error', failure: { message: 'boom' } } }],
@@ -299,6 +317,7 @@ test('skipped questions are omitted from the plain-text answers; at least one an
     ],
   });
   assert.equal(result.body.ok, true);
+  assert.equal(harness.calls.length, 1);
   const sent = harness.calls[0].messages[0].content[0].text;
   assert.equal(sent, 'DRAFT:\n把那个接口弄快一点\n\nANSWERS:\nQ: 这次想拿到什么？\nA: 可运行的页面代码');
   assert.doesNotMatch(sent, /是哪一个接口/);
@@ -331,7 +350,14 @@ test('answer validation rejects malformed payloads before any model call', () =>
   assert.equal(validateAnswers([{ ...valid, selected: ['A', 'B', 'C', 'D', 'E'] }]).code, 'BAD_REQUEST');
   assert.equal(validateAnswers([{ ...valid, selected: [3] }]).code, 'BAD_REQUEST');
   assert.equal(validateAnswers([{ ...valid, other: 3 }]).code, 'BAD_REQUEST');
+  assert.equal(validateAnswers([[]]).code, 'BAD_REQUEST');
+  assert.equal(validateAnswers([{ ...valid, question: '问'.repeat(201) }]).code, 'BAD_REQUEST');
+  assert.equal(validateAnswers([{ ...valid, question: '问'.repeat(200) }]).ok, true);
+  assert.equal(validateAnswers([{ ...valid, selected: ['选'.repeat(121)] }]).code, 'BAD_REQUEST');
+  assert.equal(validateAnswers([{ ...valid, selected: ['选'.repeat(120)] }]).ok, true);
   assert.equal(validateAnswers([{ ...valid, other: '字'.repeat(501) }]).code, 'BAD_REQUEST');
+  assert.equal(validateAnswers([{ ...valid, other: '字'.repeat(500) }]).ok, true);
+  assert.equal(validateAnswers([{ ...valid, selected: [], other: '' }]).code, 'NO_ANSWER');
   assert.equal(validateAnswers([{ ...valid, selected: ['A'], other: undefined }]).ok, true);
   const normalized = validateAnswers([{ ...valid, question: ' 问  题 ', selected: ['  A  ', 'A', ''], other: '  自由  ' }]);
   assert.deepEqual(normalized.answers, [{ question: '问 题', multiple: false, selected: ['A'], other: '自由' }]);
@@ -349,25 +375,63 @@ test('answer payload errors from the HTTP route', async () => {
   assert.equal(harness.calls.length, 0);
 });
 
-test('local guards: empty, too long and slash command never reach the model', async () => {
+test('local guards reject blank, non-string, overlong and slash-command drafts before any model call', async () => {
   const harness = makeHarness({ replies: [] });
-  assert.equal((await post(harness, { draft: '   ' })).body.code, 'EMPTY');
-  assert.equal((await post(harness, { draft: '字'.repeat(8001) })).body.code, 'TOO_LONG');
-  assert.equal((await post(harness, { draft: '/bugfix 看看这个问题' })).body.code, 'COMMAND');
+  const cases = [
+    [{ draft: '' }, 'EMPTY'],
+    [{}, 'EMPTY'],
+    [{ draft: 7 }, 'EMPTY'],
+    [{ draft: ' \n\t ' }, 'EMPTY'],
+    [{ draft: '/bugfix 看看这个问题' }, 'COMMAND'],
+    [{ draft: '  /help' }, 'COMMAND'],
+    [{ draft: '字'.repeat(8001) }, 'TOO_LONG'],
+  ];
+  for (const [body, expected] of cases) {
+    const result = await post(harness, body);
+    assert.equal(result.status, 200, JSON.stringify(body));
+    assert.equal(result.body.ok, false, JSON.stringify(body));
+    assert.equal(result.body.code, expected, JSON.stringify(body));
+  }
   assert.equal(harness.calls.length, 0);
 });
 
-test('model routing: conversation pick first, then header, then default; missing route is NO_MODEL', () => {
+test('draft limits count Unicode characters and only a leading slash marks a command', async () => {
+  const harness = makeHarness({ replies: [enoughReply, enoughReply] });
+  const emojiDraft = '😀'.repeat(8000);
+  const acceptedMax = await post(harness, { sessionId: 's1', draft: emojiDraft });
+  assert.deepEqual(acceptedMax.body, { ok: true, kind: 'enough' });
+  const withSlash = '请保留 a/b 和 /api 路径，不要当成命令';
+  const acceptedSlash = await post(harness, { sessionId: 's1', draft: withSlash });
+  assert.deepEqual(acceptedSlash.body, { ok: true, kind: 'enough' });
+  assert.equal(harness.calls.length, 2);
+  assert.ok(harness.calls[0].messages[0].content[0].text.includes('DRAFT:\n' + emojiDraft));
+  assert.ok(harness.calls[1].messages[0].content[0].text.includes(withSlash));
+});
+
+test('model routing: pending then lastUsed conversation selection, then header, then default; invalid candidates fall through', () => {
   const pick = { provider: 'conv', model: 'conv-model' };
+  const header = { provider: 'header', model: 'header-model' };
   const fallback = { provider: 'default', model: 'default-model' };
-  const harness = makeHarness({ projectionRoute: pick, defaultRoute: fallback });
+  const harness = makeHarness({ projectionRoute: pick, headerRoute: header, defaultRoute: fallback });
   assert.deepEqual(routeFor(harness.ctx, 's1'), pick);
+  const lastUsed = makeHarness({ projectionState: { pending: null, lastUsed: pick }, headerRoute: header, defaultRoute: fallback });
+  assert.deepEqual(routeFor(lastUsed.ctx, 's1'), pick);
+  const pendingWins = makeHarness({ projectionState: { pending: pick, lastUsed: header }, headerRoute: header, defaultRoute: fallback });
+  assert.deepEqual(routeFor(pendingWins.ctx, 's1'), pick);
+  const invalidPending = makeHarness({ projectionState: { pending: { provider: '  ', model: 'bad' }, lastUsed: pick }, headerRoute: header, defaultRoute: fallback });
+  assert.deepEqual(routeFor(invalidPending.ctx, 's1'), pick);
+  const invalidProjection = makeHarness({ projectionState: { pending: null, lastUsed: { provider: 'x', model: '' } }, headerRoute: header, defaultRoute: fallback });
+  assert.deepEqual(routeFor(invalidProjection.ctx, 's1'), header);
   const noProjection = makeHarness({ noProjection: true, headerRoute: pick, defaultRoute: fallback });
   assert.deepEqual(routeFor(noProjection.ctx, 's1'), pick);
+  const invalidHeader = makeHarness({ noProjection: true, headerRoute: { provider: 'hdr', model: ' ' }, defaultRoute: fallback });
+  assert.deepEqual(routeFor(invalidHeader.ctx, 's1'), fallback);
   const noSession = makeHarness({ noSession: true, defaultRoute: fallback });
   assert.deepEqual(routeFor(noSession.ctx, 's1'), fallback);
   const none = makeHarness({ noSession: true, defaultRoute: null });
   assert.equal(routeFor(none.ctx, 's1'), null);
+  const trimmed = makeHarness({ projectionState: { pending: { provider: ' conv ', model: ' model ', reasoningEffort: ' high ' } } });
+  assert.deepEqual(routeFor(trimmed.ctx, 's1'), { provider: 'conv', model: 'model', reasoningEffort: 'high' });
 });
 
 test('no model service or no route yields NO_MODEL', async () => {
@@ -377,15 +441,141 @@ test('no model service or no route yields NO_MODEL', async () => {
   assert.equal(harness.calls.length, 0);
 });
 
-test('unusable model outputs are rejected without repair or draft leakage', async () => {
-  const notJson = makeHarness({ replies: [{ text: '当然可以，以下是结果……' }, { text: '还是不是 JSON' }] });
-  assert.equal((await post(notJson, { draft: '帮我做一个登录页面' })).body.code, 'BAD_OUTPUT');
-  assert.equal(notJson.calls.length, 2);
+test('selected route including reasoning effort is passed to the model stream', async () => {
+  const harness = makeHarness({
+    projectionState: { pending: { provider: ' conv ', model: ' model ', reasoningEffort: ' high ' } },
+    replies: [enoughReply],
+  });
+  const result = await post(harness, { sessionId: 's1', draft: '已经清楚的请求' });
+  assert.deepEqual(result.body, { ok: true, kind: 'enough' });
+  assert.equal(harness.calls.length, 1);
+  assert.equal(harness.calls[0].provider, 'conv');
+  assert.equal(harness.calls[0].model, 'model');
+  assert.equal(harness.calls[0].reasoningEffort, 'high');
+  const plain = makeHarness({ replies: [enoughReply] });
+  await post(plain, { sessionId: 's1', draft: '已经清楚的请求' });
+  assert.equal('reasoningEffort' in plain.calls[0], false);
+});
+
+test('empty or truncated analysis output is rejected without repair or draft leakage', async () => {
+  const draft = '帮我做一个登录页面';
   const empty = makeHarness({ replies: [{ text: '   ' }] });
-  assert.equal((await post(empty, { draft: '帮我做一个登录页面' })).body.code, 'EMPTY_OUTPUT');
-  const truncated = makeHarness({ replies: [{ text: '{"needsInfo":', reason: { kind: 'max-tokens' } }] });
-  assert.equal((await post(truncated, { draft: '帮我做一个登录页面' })).body.code, 'BAD_OUTPUT');
+  const emptyResult = await post(empty, { draft });
+  assert.equal(emptyResult.body.code, 'EMPTY_OUTPUT');
+  assert.equal(empty.calls.length, 1);
+  assert.equal('text' in emptyResult.body, false);
+  const truncated = makeHarness({ replies: [{ text: 'Q: 这次想拿到什么？\n- 可运行的页面代码', reason: { kind: 'max-tokens' } }] });
+  const truncatedResult = await post(truncated, { draft });
+  assert.equal(truncatedResult.body.code, 'BAD_OUTPUT');
+  assert.equal(truncatedResult.body.message, 'The model output was truncated.');
   assert.equal(truncated.calls.length, 1);
+  assert.equal('text' in truncatedResult.body, false);
+  for (const body of [emptyResult.body, truncatedResult.body]) {
+    assert.doesNotMatch(JSON.stringify(body), new RegExp(draft));
+  }
+  const malformed = makeHarness({ replies: [{ text: '当然可以，以下是结果……' }, { text: '还是不能解析' }] });
+  const malformedResult = await post(malformed, { draft });
+  assert.equal(malformedResult.body.code, 'BAD_OUTPUT');
+  assert.equal(malformed.calls.length, 2);
+  assert.equal('text' in malformedResult.body, false);
+  assert.doesNotMatch(JSON.stringify(malformedResult.body), new RegExp(draft));
+});
+
+function scriptedStream(reply) {
+  const calls = [];
+  const llm = {
+    stream(options) {
+      calls.push(options);
+      return (async function* () {
+        if (reply.throw !== undefined) throw reply.throw;
+        for (const chunk of reply.chunks ?? []) yield chunk;
+        if (reply.finish !== undefined) yield { type: 'finish', reason: reply.finish };
+      })();
+    },
+  };
+  return { llm, calls };
+}
+
+test('model stream joins indexed text deltas, honors block-end and maps terminal reasons', async () => {
+  const route = { provider: 'p', model: 'm', reasoningEffort: 'high' };
+  const assembled = scriptedStream({
+    chunks: [
+      { type: 'text-delta', index: 0, text: 'Hel' },
+      { type: 'text-delta', index: 1, text: 'ignored' },
+      { type: 'text-delta', index: 0, text: 'lo' },
+      { type: 'block-end', index: 1, block: { type: 'text', text: ' world' } },
+      { type: 'reasoning', text: 'not output' },
+    ],
+    finish: { kind: 'stop' },
+  });
+  const ok = await callModel(assembled.llm, { route, system: 'sys', userText: 'user', maxTokens: 1234 });
+  assert.deepEqual(ok, { ok: true, text: 'Hello world' });
+  assert.equal(assembled.calls.length, 1);
+  assert.equal(assembled.calls[0].provider, 'p');
+  assert.equal(assembled.calls[0].model, 'm');
+  assert.equal(assembled.calls[0].reasoningEffort, 'high');
+  assert.equal(assembled.calls[0].system, 'sys');
+  assert.equal(assembled.calls[0].maxTokens, 1234);
+  assert.equal(assembled.calls[0].temperature, 0.2);
+  assert.equal(assembled.calls[0].messages[0].content[0].text, 'user');
+  const blockOnly = scriptedStream({ chunks: [{ type: 'block-end', index: 0, block: { type: 'text', text: 'done' } }], finish: { kind: 'stop' } });
+  assert.deepEqual(await callModel(blockOnly.llm, { route: { provider: 'p', model: 'm' }, system: 's', userText: 'u', maxTokens: 1 }), { ok: true, text: 'done' });
+  assert.equal('reasoningEffort' in blockOnly.calls[0], false);
+  const errored = scriptedStream({ finish: { kind: 'error', failure: { message: 'boom' } } });
+  assert.deepEqual(await callModel(errored.llm, { route: { provider: 'p', model: 'm' }, system: 's', userText: 'u', maxTokens: 1 }), { ok: false, code: 'UPSTREAM', message: 'boom' });
+  const cancelled = scriptedStream({ finish: { kind: 'aborted' } });
+  assert.equal((await callModel(cancelled.llm, { route: { provider: 'p', model: 'm' }, system: 's', userText: 'u', maxTokens: 1 })).code, 'ABORTED');
+  const truncated = scriptedStream({ chunks: [{ type: 'text-delta', index: 0, text: 'partial' }], finish: { kind: 'max-tokens' } });
+  assert.equal((await callModel(truncated.llm, { route: { provider: 'p', model: 'm' }, system: 's', userText: 'u', maxTokens: 1 })).code, 'BAD_OUTPUT');
+  const empty = scriptedStream({ finish: { kind: 'stop' } });
+  assert.equal((await callModel(empty.llm, { route: { provider: 'p', model: 'm' }, system: 's', userText: 'u', maxTokens: 1 })).code, 'EMPTY_OUTPUT');
+  const thrown = scriptedStream({ throw: new Error('socket closed') });
+  assert.deepEqual(await callModel(thrown.llm, { route: { provider: 'p', model: 'm' }, system: 's', userText: 'u', maxTokens: 1 }), { ok: false, code: 'UPSTREAM', message: 'socket closed' });
+});
+
+test('each model call times out after 60 seconds and aborts its stream', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let seenSignal;
+  const llm = {
+    stream(options) {
+      seenSignal = options.signal;
+      return (async function* () {
+        await new Promise((resolve) => {
+          if (options.signal.aborted) resolve();
+          else options.signal.addEventListener('abort', resolve, { once: true });
+        });
+      })();
+    },
+  };
+  const pending = callModel(llm, { route: { provider: 'p', model: 'm' }, system: 's', userText: 'u', maxTokens: 10 });
+  await Promise.resolve();
+  assert.equal(seenSignal.aborted, false);
+  t.mock.timers.tick(59999);
+  await Promise.resolve();
+  assert.equal(seenSignal.aborted, false);
+  t.mock.timers.tick(1);
+  const result = await pending;
+  assert.deepEqual(result, { ok: false, code: 'TIMEOUT', message: 'The model call timed out.' });
+  assert.equal(seenSignal.aborted, true);
+});
+
+test('closing the HTTP response aborts the in-flight model stream and returns ABORTED', async () => {
+  const harness = makeHarness({ replies: [{ hold: true }] });
+  const req = Readable.from([Buffer.from(JSON.stringify({ sessionId: 's1', draft: '帮我做一个登录页面' }))]);
+  req.method = 'POST';
+  req.url = API;
+  const res = fakeResponse();
+  const pending = harness.handler(req, res);
+  for (let attempt = 0; attempt < 50 && harness.calls.length === 0; attempt += 1) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  assert.equal(harness.calls.length, 1);
+  assert.equal(harness.calls[0].signal.aborted, false);
+  res.emit('close');
+  assert.equal(harness.calls[0].signal.aborted, true);
+  await pending;
+  assert.equal(res.status, 200);
+  assert.deepEqual(res.payload, { ok: false, code: 'ABORTED', message: 'The request was cancelled.' });
 });
 
 test('upstream failure and cancellation leave the draft untouched', async () => {
@@ -400,19 +590,32 @@ test('upstream failure and cancellation leave the draft untouched', async () => 
   assert.equal(aborted.code, 'ABORTED');
 });
 
-test('length guard allows confirmed growth but rejects runaway synthesis', async () => {
+test('length guard scales allowance with confirmed answers and rejects runaway synthesis', async () => {
   const draft = '帮我做一个登录页面';
-  const answers = [
+  const shortAnswers = [
     { question: audience.question, multiple: false, selected: ['公司内部员工'], other: '' },
     { question: deliverable.question, multiple: false, selected: ['可运行的页面代码'], other: '' },
   ];
-  assert.equal(exceedsClarifyBudget(draft, answers, '帮我用 React 做一个可运行的公司内部登录页面，不要求登录后的功能。'), false);
-  assert.equal(exceedsClarifyBudget(draft, answers, '很长的结果'.repeat(200)), true);
+  const longDetail = '数据保存在本地且只同步用户明确选择的字段，'.repeat(10);
+  const richAnswers = [
+    { question: audience.question, multiple: false, selected: ['公司内部员工'], other: '' },
+    { question: deliverable.question, multiple: false, selected: ['可运行的页面代码'], other: longDetail },
+  ];
+  assert.equal(exceedsClarifyBudget(draft, shortAnswers, '帮我用 React 做一个可运行的公司内部登录页面，不要求登录后的功能。'), false);
+  assert.equal(exceedsClarifyBudget(draft, shortAnswers, '很长的结果'.repeat(200)), true);
+  const expanded = '字'.repeat(300);
+  assert.equal(exceedsClarifyBudget(draft, shortAnswers, expanded), true);
+  assert.equal(exceedsClarifyBudget(draft, richAnswers, expanded), false);
   const reasonable = '帮我用现有项目的技术栈做一个可运行的公司内部登录页面。';
   const okHarness = makeHarness({ replies: [{ text: reasonable }] });
-  assert.deepEqual((await post(okHarness, { draft, answers })).body, { ok: true, kind: 'clear', text: reasonable, changed: true });
+  const ok = await post(okHarness, { draft, answers: shortAnswers });
+  assert.deepEqual(ok.body, { ok: true, kind: 'clear', text: reasonable, changed: true });
+  assert.equal(okHarness.calls.length, 1);
   const overgrown = makeHarness({ replies: [{ text: '很长的结果'.repeat(200) }] });
-  assert.equal((await post(overgrown, { draft, answers })).body.code, 'TOO_LONG_OUTPUT');
+  const over = await post(overgrown, { draft, answers: shortAnswers });
+  assert.equal(over.body.code, 'TOO_LONG_OUTPUT');
+  assert.equal('text' in over.body, false);
+  assert.doesNotMatch(JSON.stringify(over.body), new RegExp(draft));
 });
 
 test('already-unchanged synthesis is reported with changed=false', async () => {
@@ -424,21 +627,62 @@ test('already-unchanged synthesis is reported with changed=false', async () => {
   assert.deepEqual(result.body, { ok: true, kind: 'clear', text: '帮我做一个登录页面', changed: false });
 });
 
-test('recentConversation keeps only visible user/model text, bounded', () => {
+test('recentConversation keeps the latest six visible user/model texts in chronological order', () => {
   const messages = [];
   for (let index = 0; index < 4; index += 1) {
-    messages.push({ role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '问题' + index + ' ' + '甲'.repeat(700) }] });
-    messages.push({ role: 'assistant', source: { kind: 'model' }, content: [{ type: 'text', text: '回答' + index + ' ' + '乙'.repeat(700) }] });
-    messages.push({ role: 'assistant', source: { kind: 'model' }, content: [{ type: 'reasoning', text: '不应出现的思考' }] });
+    messages.push({ role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '问题' + index }] });
+    messages.push({ role: 'assistant', source: { kind: 'model' }, content: [{ type: 'text', text: '回答' + index }] });
   }
-  const text = recentConversation({ deriveMessages: () => messages });
-  assert.doesNotMatch(text, /不应出现的思考/);
-  assert.ok(text.includes('问题3'));
-  assert.ok(text.includes('回答3'));
-  assert.ok(!text.includes('问题0'));
-  assert.ok(text.length <= 3200);
+  messages.push({ role: 'user', source: { kind: 'system-prompt' }, content: [{ type: 'text', text: 'INJECTED_CONTEXT' }] });
+  messages.push({ role: 'assistant', source: { kind: 'model' }, content: [{ type: 'reasoning', text: '不应出现的思考' }] });
+  messages.push({ role: 'tool', source: { kind: 'tool' }, content: [{ type: 'text', text: 'SECRET_TOOL_OUTPUT' }] });
+  assert.equal(
+    recentConversation({ deriveMessages: () => messages }),
+    ['User: 问题1', 'Assistant: 回答1', 'User: 问题2', 'Assistant: 回答2', 'User: 问题3', 'Assistant: 回答3'].join('\n\n'),
+  );
   assert.equal(recentConversation({ deriveMessages: () => { throw new Error('broken'); } }), '');
+  assert.equal(recentConversation({ deriveMessages: () => 'not an array' }), '');
   assert.equal(recentConversation(undefined), '');
+});
+
+test('recentConversation clips each message and bounds total context to the newest lines within budget', () => {
+  const longMessages = [];
+  for (let index = 0; index < 4; index += 1) {
+    longMessages.push({ role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '问' + index + ' ' + '甲'.repeat(700) }] });
+    longMessages.push({ role: 'assistant', source: { kind: 'model' }, content: [{ type: 'text', text: '答' + index + ' ' + '乙'.repeat(700) }] });
+  }
+  const text = recentConversation({ deriveMessages: () => longMessages });
+  assert.ok(text.length <= 3200);
+  assert.ok(text.includes('User: 问3 ' + '甲'.repeat(597) + '…'));
+  assert.ok(text.includes('Assistant: 答3 ' + '乙'.repeat(597) + '…'));
+  assert.ok(!text.includes('问3 ' + '甲'.repeat(598)));
+  assert.ok(!text.includes('问0'));
+  const lines = text.split('\n\n');
+  assert.ok(lines.length >= 1 && lines.length <= 6);
+  const exact = recentConversation({ deriveMessages: () => [{ role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '字'.repeat(600) }] }] });
+  assert.equal(exact, 'User: ' + '字'.repeat(600));
+  const over = recentConversation({ deriveMessages: () => [{ role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '字'.repeat(601) }] }] });
+  assert.equal(over, 'User: ' + '字'.repeat(600) + '…');
+});
+
+test('merge call includes bounded visible conversation context and omits tool and reasoning text', async () => {
+  const messages = [
+    { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '之前说过要本地存储' }] },
+    { role: 'assistant', source: { kind: 'model' }, content: [{ type: 'text', text: '收到' }] },
+    { role: 'tool', source: { kind: 'tool' }, content: [{ type: 'text', text: 'SECRET_TOOL_OUTPUT' }] },
+    { role: 'assistant', source: { kind: 'model' }, content: [{ type: 'reasoning', text: '不应出现的思考' }] },
+  ];
+  const harness = makeHarness({ messages, replies: [{ text: '帮我做一个登录页面，并保存在本地。' }] });
+  const result = await post(harness, {
+    sessionId: 's1',
+    draft: '帮我做一个登录页面',
+    answers: [{ question: audience.question, multiple: false, selected: ['公司内部员工'], other: '保存在本地' }],
+  });
+  assert.equal(result.body.ok, true);
+  assert.equal(harness.calls.length, 1);
+  const sent = harness.calls[0].messages[0].content[0].text;
+  assert.equal(sent, 'DRAFT:\n帮我做一个登录页面\n\nCONTEXT:\nUser: 之前说过要本地存储\n\nAssistant: 收到\n\nANSWERS:\nQ: 这个登录页主要给谁用？\nA: 公司内部员工; 保存在本地');
+  assert.doesNotMatch(sent, /SECRET_TOOL_OUTPUT|不应出现的思考/);
 });
 
 test('input builders emit compact plain-text blocks instead of JSON', () => {
@@ -460,11 +704,28 @@ test('input builders emit compact plain-text blocks instead of JSON', () => {
   assert.doesNotMatch(rewriteInput('d', '', answers), /"answers"|"selected"|"context"|skipped/);
 });
 
-test('HTTP validation: wrong path, wrong method, bad JSON and non-object body', async () => {
+test('HTTP validation rejects wrong path, method, malformed JSON, non-object and oversized bodies', async () => {
   const harness = makeHarness({ replies: [] });
-  assert.equal((await post(harness, {}, { url: '/nope' })).status, 404);
-  assert.equal((await post(harness, {}, { method: 'GET' })).status, 405);
-  assert.equal((await post(harness, null, { raw: '{bad json' })).status, 400);
-  assert.equal((await post(harness, null, { raw: '[]' })).status, 400);
+  const wrongPath = await post(harness, {}, { url: '/nope' });
+  assert.equal(wrongPath.status, 404);
+  assert.equal(wrongPath.body.code, 'NOT_FOUND');
+  const wrongMethod = await post(harness, {}, { method: 'GET' });
+  assert.equal(wrongMethod.status, 405);
+  assert.equal(wrongMethod.body.code, 'METHOD');
+  const badJson = await post(harness, null, { raw: '{bad json' });
+  assert.equal(badJson.status, 400);
+  assert.equal(badJson.body.code, 'BAD_BODY');
+  for (const raw of ['[]', 'null', '"text"', '42']) {
+    const result = await post(harness, null, { raw });
+    assert.equal(result.status, 400, raw);
+    assert.equal(result.body.code, 'BAD_REQUEST', raw);
+  }
+  const oversized = await post(harness, null, { raw: JSON.stringify({ draft: '帮我看看', padding: 'a'.repeat(128 * 1024) }) });
+  assert.equal(oversized.status, 413);
+  assert.equal(oversized.body.code, 'BAD_BODY');
   assert.equal(harness.calls.length, 0);
+  const accepted = makeHarness({ replies: [enoughReply, enoughReply] });
+  assert.equal((await post(accepted, { draft: '已经清楚' }, { url: API + '/' })).status, 200);
+  assert.equal((await post(accepted, { draft: '已经清楚' }, { url: API + '?source=test' })).status, 200);
+  assert.equal(accepted.calls.length, 2);
 });
