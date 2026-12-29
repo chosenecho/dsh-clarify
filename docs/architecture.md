@@ -2,7 +2,7 @@
 
 ## DSH 接入
 
-- `package.json` 的 `engines.dsh` 固定为 `0.4.0-rc.1`。通过 `cordis.patch.yml` 加载 `dsh-clarify-together` 及偏好行。`index.js` 要求 `llm` 和 `webServer`，在插件激活时调用 `AuxiliaryModel.bindSlot` 注册任务。缺少辅助服务或有效偏好行时仍可分析，停止整理并保留答案。
+- `package.json` 的 `engines.dsh` 声明兼容范围 `>=0.4.0-rc.1 <=0.4.0-rc.2`。通过 `cordis.patch.yml` 加载 `dsh-clarify-together` 及偏好行。`index.js` 要求 `llm` 和 `webServer`，在插件激活时调用 `AuxiliaryModel.bindSlot` 注册任务。缺少辅助服务或有效偏好行时仍可分析，停止整理并保留答案。
 - Web 客户端在 `conversation.input.right` 注册 `dsh-clarify-together-button`，从宿主取得会话、草稿和操作接口。源码为 `src/client.js`，构建将 `src/i18n/` 内联到根目录 `client.js`。`locale/` 单独提供插件名称和描述。
 
 ## 两次操作共用一个接口

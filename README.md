@@ -26,7 +26,7 @@
 
 [让 AI 安装](https://github.com/ChosenEcho/try-together/blob/main/document/install-ai.md)
 
-一起说清 `2.2.0` 适用于 DeepSeek Harness Web 对话界面，仅支持 DSH `0.4.0-rc.1`。
+一起说清 `2.2.1` 适用于 DeepSeek Harness Web 对话界面，支持 DSH `0.4.0-rc.1` 至 `0.4.0-rc.2`。
 
 升级后草稿整理默认沿用会话主模型。要改用共享辅助模型或指定模型，请在「插件 → 一起说清 → 设置」中选择。提问仍使用会话主模型。
 

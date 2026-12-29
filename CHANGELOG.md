@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.2.1](https://github.com/ChosenEcho/dsh-clarify/compare/v2.2.0...v2.2.1) - 2026-12-29 · 一起说清 / Clarify Together
+
+- 新增对 DSH `0.4.0-rc.2` 的支持，继续支持 `0.4.0-rc.1`。
+- Added support for DSH `0.4.0-rc.2` while retaining support for `0.4.0-rc.1`.
+
 ## [2.2.0] - 2026-12-29 · 一起说清 / Clarify Together
 
 ### Added

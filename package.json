@@ -1,6 +1,6 @@
 {
   "name": "dsh-clarify-together",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "type": "module",
   "description": "Clarify Together helps you answer key questions in DeepSeek Harness, review the revised draft, and send it when ready.",
   "license": "SEE LICENSE IN LICENSE",
@@ -25,7 +25,7 @@
     "CHANGELOG.md"
   ],
   "engines": {
-    "dsh": "0.4.0-rc.1"
+    "dsh": ">=0.4.0-rc.1 <=0.4.0-rc.2"
   },
   "scripts": {
     "regression": "python -B tests/regression/run.py",

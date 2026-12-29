@@ -42,7 +42,7 @@ def verify_package(source, installed):
         raise ValueError("Check task disclosure and message limit")
     if "task.json" not in pkg["files"]:
         raise ValueError("Missing auxiliary task locale in package files")
-    if pkg["engines"]["dsh"] != "0.4.0-rc.1":
+    if pkg["engines"]["dsh"] != ">=0.4.0-rc.1 <=0.4.0-rc.2":
         raise ValueError("Review host compatibility")
     client = pkg["dsh"]["client"]
     if client["platform"] != "web" or not client["immediately"] or (
