@@ -71,19 +71,34 @@
       "all eight UI and metadata catalogs are valid and shipped client.js is current",
       "bundle registers every catalog without fetching resources",
       "validation distinguishes reordered parameters from missing or broken tokens"
+    ],
+    "tests/rewrite.test.mjs": [
+      "active empty preference means primary, explicit and automatic selections apply on the next rewrite",
+      "cancel during selection or preparation blocks a late dispatch",
+      "cancellation interrupts a stuck catalog lookup without sending draft text",
+      "explicit task and shared models must still be listed before preparing a rewrite",
+      "failed selection and unsupported effort do not retry or disclose provider errors",
+      "invalid answers do not consult the slot",
+      "missing finish, truncation and provider failures cannot return partial text or trigger a second call",
+      "missing service, unreadable, absent, duplicated and malformed preferences fail closed",
+      "provider and model IDs are never silently trimmed or substituted",
+      "rewrite resolves once, strips primary effort and sends the original data through the prepared handle",
+      "the rewrite deadline includes model selection",
+      "wrong explicit route or effort, settings changed during selection or preparation never dispatch"
     ]
   },
   "testSources": {
     "scripts/check-i18n.mjs": "03227a0c4617f6892d8f3644af7ab8bcf8df243c496fe7b1c61b050fe6e0588e",
     "tests/client.test.mjs": "aea7477f666bb3d9e80d4c0113a8db843fba30cace50401ff99601536dd03c19",
     "tests/composer.test.mjs": "50c7e975ed7ea39a85fa77f3c6a9041fb3f5c451d40e6ca8fc47fdac6fcfe84a",
-    "tests/host.test.mjs": "bc2124cbdd6cda6879bb615776686444bc44dc3b08aef6b034752122bda73cc4",
+    "tests/host.test.mjs": "9dc68e4c7772b96ddaca51a5922031f7d1d2a3a6df7b2128c992d7ac03ec6a67",
     "tests/i18n.test.mjs": "f5c38afbe2b0d159ab8277f6bb86f4834a753a2555eaea1deaa97be552f3ad1d",
-    "tests/regression/checks.py": "f5969d27e5905fc8cb0b9218dc70f9893a6667cdbcf110ac10ec08e75edfae7f",
+    "tests/regression/checks.py": "abe35349faf4734b4532896ec77f5069478270656fb6b8345dc083b6520bb065",
     "tests/regression/compare.py": "22da5f55312fdda28a143cbcd7cb3e02c89cce4f71a0658a8fa513f1a2947680",
-    "tests/regression/entry.mjs": "6a43c2c393443665e6365dba7dc6eef1a39dbb1c29a0da1a8ea99d4455f11d74",
+    "tests/regression/entry.mjs": "c1d4d245fe9781ecb42b044b9c223d40c0de5f802235c113ce15d214df152787",
     "tests/regression/reporter.mjs": "b5953c87e82437cd3b89abefe8e413426ecd0760f93e424a1a87de774d95e77d",
     "tests/regression/run.py": "40a9e1c2808f302b201797da70b1d3a27939254e37a5cbd52bddb2571863ac8c",
-    "tests/regression/test_compare.py": "efd4b1a27d89850d3b6169d60b1df14da1b924d3b8717bd109b6ce92a82e3f1f"
+    "tests/regression/test_compare.py": "efd4b1a27d89850d3b6169d60b1df14da1b924d3b8717bd109b6ce92a82e3f1f",
+    "tests/rewrite.test.mjs": "50b3e3132cc0b03bcb95643b74c948231f6d9f779d5199860d7e979a5cb41295"
   }
 }

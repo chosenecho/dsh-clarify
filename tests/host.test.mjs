@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { Readable } from 'node:stream';
 import {
-  apply,
+  register,
   analyzeInput,
   analyzeRepairInput,
   clarify,
@@ -42,6 +42,10 @@ function makeHarness(options = {}) {
   let disposed = false;
   const route = options.route === undefined ? { provider: 'mock', model: 'mock-model' } : options.route;
   const llm = {
+    async prepareCall(config, signal, configure) {
+      signal.throwIfAborted();
+      return { config: configure(config), stream: llm.stream };
+    },
     stream(options_) {
       calls.push(options_);
       const reply = typeof replies === 'function' ? replies(options_, calls.length - 1) : replies[calls.length - 1];
@@ -71,6 +75,8 @@ function makeHarness(options = {}) {
     effect(fn) { return fn(); },
     get(service) {
       switch (service) {
+        case 'auxiliaryModel': return {};
+        case 'settings': return { describe: () => [{ ns: 'auxiliary-model-together-clarify-rewrite', value: {} }] };
         case 'llm': return options.noLlm === true ? undefined : llm;
         case 'webServer': return webServer;
         case 'sessions':
@@ -86,7 +92,7 @@ function makeHarness(options = {}) {
       }
     },
   };
-  apply(ctx);
+  register(ctx, { resolve: async primary => ({ route: primary, configure: config => config }) });
   return {
     ctx,
     handler,

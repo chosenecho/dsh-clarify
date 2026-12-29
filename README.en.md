@@ -53,6 +53,8 @@ The interface follows **Settings → General → Language** and supports Chinese
 
 ## Data and privacy
 
+Clarify and question format repair use the conversation model. Draft rewrite defaults to that model on both new installs and upgrades and respects existing overrides. Under **Plugins → Clarify Together → Settings**, choose a specific model or use the shared model from **Settings → Models → Auxiliary model**. Check the data below before switching. Providers and charges may differ. If the plugin cannot verify your settings, it keeps the draft and answers so you can check the settings and retry.
+
 | When the model runs | What the model selected in Harness receives |
 | --- | --- |
 | Select **Clarify** | Editable request text from the draft, plus excerpts from up to six recent visible messages in this conversation. User and assistant messages count together. The draft is separate. If the question format cannot be parsed, one more request includes the previous output and parsing errors. |

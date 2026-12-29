@@ -37,6 +37,8 @@
   "err_BAD_REQUEST": "Faltan datos en la solicitud. El borrador sigue igual.",
   "err_NO_ANSWER": "Responde al menos a una pregunta o cancela.",
   "err_NO_MODEL": "No hay ningún modelo disponible. Selecciona uno en DSH.",
+  "err_PREFERENCES_UNAVAILABLE": "No se pudo verificar el modelo de revisión. Revisa Complementos → Aclarar juntos → Ajustes. Si falta la tarea, restaura el servicio de modelos auxiliares de DSH y los ajustes de la tarea antes de reintentar. El borrador y las respuestas siguen igual.",
+  "err_TEMPORARILY_UNAVAILABLE": "Los ajustes de revisión del borrador están cambiando o no se pudieron leer. Espera un momento o revísalos y vuelve a intentarlo. El borrador y las respuestas siguen igual.",
   "err_BAD_OUTPUT": "No se pudo procesar la respuesta del modelo. Inténtalo de nuevo.",
   "err_EMPTY_OUTPUT": "El modelo no devolvió texto. Inténtalo de nuevo.",
   "err_UPSTREAM": "No se pudo consultar el modelo. El borrador sigue igual.",

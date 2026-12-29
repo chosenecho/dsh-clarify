@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+- Draft rewrite can use the shared auxiliary model or a specific model through DSH settings. It defaults to the conversation model. Questions and format repair still use the conversation model.
+- If model settings cannot be verified, the draft and answers remain available for a manual retry.
+
 ## [2.1.1] - 2026-12-28 · 一起说清 / Clarify Together
 
 - Holding Esc now closes only the topmost layer. Release and press Esc again to close the next layer.

@@ -38,6 +38,11 @@ export function loadResources() {
     const { meta } = resource('locale/' + id + '.json');
     checkDictionary('meta.' + id, meta, { title: '', description: '' });
   }
+  const { label } = resource('task.json');
+  checkDictionary('task.label', label, Object.fromEntries(languages.map(lang => [lang, ''])));
+  for (const value of Object.values(label)) {
+    assert(!/[{}<>]|\b(?:javascript|data):|https?:\/\//i.test(value), 'task.label: literal text without markup');
+  }
   const codes = read('index.js').match(/const MESSAGES = Object\.freeze\(\{([\s\S]*?)\}\);/)[1];
   for (const [, code] of codes.matchAll(/^\s+([A-Z_]+):/gm)) {
     assert(Object.hasOwn(dictionaries.en, 'err_' + code), 'Missing error text for ' + code);

@@ -37,6 +37,8 @@
   "err_BAD_REQUEST": "Faltam dados na solicitação. O rascunho não mudou.",
   "err_NO_ANSWER": "Responda a pelo menos uma pergunta ou cancele.",
   "err_NO_MODEL": "Nenhum modelo disponível. Selecione um modelo no DSH.",
+  "err_PREFERENCES_UNAVAILABLE": "Não foi possível verificar o modelo de revisão. Confira Plug-ins → Esclarecer juntos → Configurações. Se a tarefa não aparecer, restaure o serviço de modelos auxiliares do DSH e as configurações da tarefa antes de tentar de novo. O rascunho e as respostas não mudaram.",
+  "err_TEMPORARILY_UNAVAILABLE": "As configurações da revisão do rascunho estão mudando ou não puderam ser lidas. Aguarde um pouco ou confira as configurações e tente novamente. O rascunho e as respostas não mudaram.",
   "err_BAD_OUTPUT": "Não foi possível processar a resposta do modelo. Tente de novo.",
   "err_EMPTY_OUTPUT": "O modelo não retornou texto. Tente de novo.",
   "err_UPSTREAM": "Falha ao consultar o modelo. O rascunho não mudou.",
