@@ -37,6 +37,8 @@
   "err_BAD_REQUEST": "In der Anfrage fehlen Angaben. Der Entwurf bleibt unverändert.",
   "err_NO_ANSWER": "Beantworte mindestens eine Frage oder brich ab.",
   "err_NO_MODEL": "Kein Modell verfügbar. Wähle zuerst ein Modell in DSH aus.",
+  "err_PREFERENCES_UNAVAILABLE": "Das Modell für die Überarbeitung ließ sich nicht bestätigen. Prüfe Plugins → Gemeinsam klären → Einstellungen. Fehlt die Aufgabe, stelle den DSH-Dienst für Hilfsmodelle und die Aufgabeneinstellungen wieder her und versuche es erneut. Entwurf und Antworten bleiben unverändert.",
+  "err_TEMPORARILY_UNAVAILABLE": "Die Einstellung für das Umschreiben wird gerade geändert oder konnte nicht gelesen werden. Warte kurz oder prüfe die Einstellung und versuche es erneut. Entwurf und Antworten bleiben unverändert.",
   "err_BAD_OUTPUT": "Die Modellantwort konnte nicht verarbeitet werden. Versuche es erneut.",
   "err_EMPTY_OUTPUT": "Das Modell hat keinen Text geliefert. Versuche es erneut.",
   "err_UPSTREAM": "Das Modell konnte nicht aufgerufen werden. Der Entwurf bleibt unverändert.",

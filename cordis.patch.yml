@@ -1,3 +1,5 @@
 - insert:
     - id: dsh-clarify-together
       name: 'dsh-clarify-together'
+    - id: auxiliary-model-together-clarify-rewrite
+      name: '@deepseek-ai/dsh-auxiliary-model/slot'

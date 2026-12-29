@@ -13,8 +13,15 @@
  * No tools, no search, no workspace reads or writes.
  */
 
+import task from './task.json' with { type: 'json' };
+
 export const name = 'dsh-clarify-together';
 export const inject = ['llm', 'webServer'];
+
+const REWRITE_TASK = {
+  id: 'together-clarify-rewrite', label: task.label,
+  defaultModel: 'primary', defaultEffort: 'lowest',
+};
 
 const API = '/dsh-clarify-together/api/clarify';
 const MAX_BODY_BYTES = 128 * 1024;
@@ -70,6 +77,8 @@ const MESSAGES = Object.freeze({
   BAD_REQUEST: 'The request is missing required fields or has invalid values.',
   NO_ANSWER: 'At least one question needs an answer.',
   NO_MODEL: 'No provider/model route is available.',
+  PREFERENCES_UNAVAILABLE: 'Check the draft rewrite model in plugin settings and retry.',
+  TEMPORARILY_UNAVAILABLE: 'Draft rewrite settings changed. Please retry.',
   BAD_OUTPUT: 'The model did not return a usable clarification.',
   EMPTY_OUTPUT: 'The model returned no text.',
   UPSTREAM: 'The model call failed.',
@@ -199,9 +208,9 @@ export function recentConversation(session) {
 
 function routeOf(candidate) {
   if (!candidate || typeof candidate !== 'object') return null;
-  const provider = typeof candidate.provider === 'string' ? candidate.provider.trim() : '';
-  const model = typeof candidate.model === 'string' ? candidate.model.trim() : '';
-  if (provider === '' || model === '') return null;
+  // DSH keys the registry by exact IDs. Trimming can select a different provider.
+  const { provider, model } = candidate;
+  if (typeof provider !== 'string' || !provider.trim() || typeof model !== 'string' || !model.trim()) return null;
   const route = { provider, model };
   const effort = typeof candidate.reasoningEffort === 'string' ? candidate.reasoningEffort.trim() : '';
   if (effort !== '') route.reasoningEffort = effort;
@@ -249,12 +258,83 @@ function userMessage(text) {
   return { role: 'user', content: [{ type: 'text', text }] };
 }
 
+// A missing service or preference row can silently select the host default.
+// Only an active, readable row with no override means the declared default.
+function rewriteSettings(ctx, primary) {
+  try {
+    if (!ctx.get('auxiliaryModel')) return null;
+    const forms = ctx.get('settings').describe({ redactSecrets: true });
+    const read = ns => {
+      const rows = forms.filter(row => row.ns === ns);
+      const value = rows.length === 1 && rows[0].value;
+      if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error('Invalid settings');
+      return value;
+    };
+    const { model = REWRITE_TASK.defaultModel, reasoningEffort } = read('auxiliary-model-' + REWRITE_TASK.id);
+    if (reasoningEffort !== undefined && (typeof reasoningEffort !== 'string' || !reasoningEffort.trim())) return null;
+    const shared = model === 'auxiliary' ? read('auxiliary-model') : null;
+    const target = shared ? (shared.model === undefined ? 'automatic' : shared.model) : model;
+    const automatic = shared && target === 'automatic';
+    const expected = model === 'primary' ? primary : routeOf(target);
+    if (!expected && !automatic) return null;
+    // Snapshot only routing fields. The host owns directory lookup and ordering.
+    const key = JSON.stringify([model, target, reasoningEffort, automatic && shared.candidates]);
+    return { key, expected, reasoningEffort, fixed: typeof target === 'object' };
+  } catch {
+    return null;
+  }
+}
+
+function sameTarget(a, b) {
+  return a?.provider === b.provider && a.model === b.model;
+}
+
+// Catalog discovery has no AbortSignal parameter in RC.1. Stop waiting even
+// if the provider never completes its lookup. The operation carries no draft.
+async function waitForSelection(start, signal) {
+  signal.throwIfAborted();
+  let cancel;
+  const aborted = new Promise((_, reject) => { cancel = () => reject(signal.reason); });
+  signal.addEventListener('abort', cancel, { once: true });
+  try {
+    return await Promise.race([start(), aborted]);
+  } finally {
+    signal.removeEventListener('abort', cancel);
+  }
+}
+
+async function prepareRewrite(ctx, slot, llm, { provider, model }, controls, signal) {
+  const primary = { provider, model };
+  const settings = rewriteSettings(ctx, primary);
+  if (!settings || !slot) return failure('PREFERENCES_UNAVAILABLE');
+  const selection = await waitForSelection(() => slot.resolve(primary, signal), signal);
+  signal.throwIfAborted();
+  const unchanged = () => rewriteSettings(ctx, primary)?.key === settings.key;
+  const route = routeOf(selection?.route);
+  if (!unchanged() || !route || typeof selection.configure !== 'function'
+      || selection.requestedEffort !== settings.reasoningEffort
+      || (settings.expected && !sameTarget(route, settings.expected))) {
+    return failure('TEMPORARILY_UNAVAILABLE');
+  }
+  if (settings.fixed) {
+    const listed = await waitForSelection(() => llm.isModelInCatalog(route.provider, route.model), signal);
+    signal.throwIfAborted();
+    if (!listed) return failure('PREFERENCES_UNAVAILABLE');
+    if (!unchanged()) return failure('TEMPORARILY_UNAVAILABLE');
+  }
+  const prepared = await waitForSelection(() => llm.prepareCall(
+    { provider: route.provider, model: route.model, ...controls }, signal, selection.configure), signal);
+  signal.throwIfAborted();
+  if (!unchanged() || !sameTarget(prepared.config, route)) return failure('TEMPORARILY_UNAVAILABLE');
+  return prepared;
+}
+
 /**
  * One non-tool model call. Only text blocks are assembled; cancellation and
  * timeout abort the upstream stream. A truncated answer is a failure, so a
  * partial rewrite or partial JSON is never applied.
  */
-export async function callModel(llm, { route, system, userText, maxTokens, signal }) {
+export async function callModel(llm, { route, system, userText, maxTokens, signal, rewrite }) {
   const controller = new AbortController();
   let timedOut = false;
   const onAbort = () => controller.abort();
@@ -265,17 +345,15 @@ export async function callModel(llm, { route, system, userText, maxTokens, signa
     controller.abort();
   }, MODEL_TIMEOUT_MS);
   try {
-    const options = {
-      provider: route.provider,
-      model: route.model,
-      system,
-      messages: [userMessage(userText)],
-      temperature: 0.2,
-      maxTokens,
-      signal: controller.signal,
-    };
-    if (route.reasoningEffort) options.reasoningEffort = route.reasoningEffort;
-    const iterator = llm.stream(options)[Symbol.asyncIterator]();
+    controller.signal.throwIfAborted();
+    const controls = { temperature: 0.2, maxTokens };
+    const call = rewrite
+      ? await prepareRewrite(rewrite.ctx, rewrite.slot, llm, route, controls, controller.signal)
+      : llm;
+    if (call.ok === false) return call;
+    controller.signal.throwIfAborted();
+    const config = rewrite ? call.config : { ...route, ...controls };
+    const iterator = call.stream({ ...config, system, messages: [userMessage(userText)], signal: controller.signal })[Symbol.asyncIterator]();
     const blocks = new Map();
     let finish = null;
     try {
@@ -306,16 +384,17 @@ export async function callModel(llm, { route, system, userText, maxTokens, signa
     }
     if (timedOut) return failure('TIMEOUT');
     if (signal?.aborted) return failure('ABORTED');
-    if (finish?.kind === 'error') return failure('UPSTREAM', typeof finish.failure?.message === 'string' ? finish.failure.message : MESSAGES.UPSTREAM);
+    if (finish?.kind === 'error') return failure('UPSTREAM');
     if (finish?.kind === 'aborted') return failure('ABORTED');
     if (finish?.kind === 'max-tokens') return failure('BAD_OUTPUT', 'The model output was truncated.');
+    if (rewrite && finish?.kind !== 'stop') return failure('BAD_OUTPUT');
     const text = [...blocks.values()].map((block) => block.text).join('').trim();
     if (text === '') return failure('EMPTY_OUTPUT');
     return { ok: true, text };
-  } catch (error) {
+  } catch {
     if (timedOut) return failure('TIMEOUT');
     if (signal?.aborted) return failure('ABORTED');
-    return failure('UPSTREAM', error instanceof Error ? error.message : MESSAGES.UPSTREAM);
+    return failure('UPSTREAM');
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener('abort', onAbort);
@@ -496,7 +575,7 @@ export function rewriteInput(draft, context, answers) {
  *   body { sessionId, draft }            -> enough | questions
  *   body { sessionId, draft, answers }   -> final clarified prompt
  */
-export async function clarify(ctx, body, signal) {
+export async function clarify(ctx, body, signal, slot) {
   const draft = typeof body?.draft === 'string' ? body.draft : '';
   if (draft.trim() === '') return failure('EMPTY');
   if (charLength(draft) > MAX_DRAFT_CHARS) return failure('TOO_LONG');
@@ -504,7 +583,7 @@ export async function clarify(ctx, body, signal) {
 
   const sessionId = typeof body?.sessionId === 'string' ? body.sessionId : '';
   const llm = ctx.get('llm');
-  if (!llm || typeof llm.stream !== 'function') return failure('NO_MODEL');
+  if (typeof llm?.[Array.isArray(body?.answers) ? 'prepareCall' : 'stream'] !== 'function') return failure('NO_MODEL');
   const route = routeFor(ctx, sessionId);
   if (route === null) return failure('NO_MODEL');
 
@@ -521,6 +600,7 @@ export async function clarify(ctx, body, signal) {
     if (!checked.ok) return checked;
     const reply = await callModel(llm, {
       route,
+      rewrite: { ctx, slot },
       system: REWRITE_SYSTEM,
       userText: rewriteInput(draft, context, checked.answers),
       maxTokens: REWRITE_MAX_TOKENS,
@@ -562,7 +642,12 @@ export async function clarify(ctx, body, signal) {
  * Attach the single loopback route. The host server owns authentication for
  * browser requests; the handler only validates method, path, and body.
  */
-export function apply(ctx) {
+export async function apply(ctx) {
+  const { AuxiliaryModel } = await import('@deepseek-ai/dsh-auxiliary-model');
+  register(ctx, AuxiliaryModel.bindSlot(ctx, REWRITE_TASK));
+}
+
+export function register(ctx, slot) {
   ctx.effect(() => ctx.webServer.register({
     kind: 'prefix',
     path: API,
@@ -592,10 +677,10 @@ export function apply(ctx) {
         if (!res.writableEnded) controller.abort();
       });
       try {
-        const result = await clarify(ctx, body, controller.signal);
+        const result = await clarify(ctx, body, controller.signal, slot);
         sendJson(res, 200, result);
-      } catch (error) {
-        ctx.logger?.warn?.('[dsh-clarify-together] ' + (error instanceof Error ? error.message : String(error)));
+      } catch {
+        ctx.logger?.warn?.('[dsh-clarify-together] Failed to process request');
         sendJson(res, 500, failure('INTERNAL'));
       }
     },

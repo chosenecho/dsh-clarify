@@ -37,6 +37,8 @@
   "err_BAD_REQUEST": "The request is missing something. Your draft is untouched.",
   "err_NO_ANSWER": "Answer at least one question, or cancel.",
   "err_NO_MODEL": "No model is available. Pick one in DSH first.",
+  "err_PREFERENCES_UNAVAILABLE": "Couldn’t verify the draft rewrite model. Check Plugins → Clarify Together → Settings. If the task is missing, restore the DSH auxiliary model service and task settings before retrying. Your draft and answers are unchanged.",
+  "err_TEMPORARILY_UNAVAILABLE": "The draft rewrite settings are changing or could not be read. Wait a moment or check the settings, then retry. Your draft and answers are unchanged.",
   "err_BAD_OUTPUT": "The model did not return a usable result. Try again.",
   "err_EMPTY_OUTPUT": "The model returned nothing. Try again.",
   "err_UPSTREAM": "The model call failed. Your draft is untouched.",
