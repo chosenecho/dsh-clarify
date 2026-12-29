@@ -29,8 +29,19 @@ def verify_package(source, installed):
     patch = pkg["dsh"]["bundle"]["patch"]
     entries = [entry for group in yaml.safe_load((installed / patch).read_bytes())
                for entry in group.get("insert", [])]
-    if [(entry["id"], entry["name"]) for entry in entries] != [(identity, identity)]:
+    if [(entry["id"], entry["name"]) for entry in entries] != [
+            (identity, identity), ("auxiliary-model-together-clarify-rewrite", "@deepseek-ai/dsh-auxiliary-model/slot")
+    ]:
         raise ValueError("Invalid Cordis registration")
+    task = json.loads((installed / "task.json").read_bytes())
+    labels = task.get("label")
+    if set(labels or {}) != set("zh en ja es fr de ru pt".split()) or any(
+            not isinstance(value, str) or not value.strip() for value in (labels or {}).values()):
+        raise ValueError("Missing localized auxiliary task label")
+    if set(task) != {"label"} or any("6" not in text for text in labels.values()):
+        raise ValueError("Check task disclosure and message limit")
+    if "task.json" not in pkg["files"]:
+        raise ValueError("Missing auxiliary task locale in package files")
     if pkg["engines"]["dsh"] != "0.4.0-rc.1":
         raise ValueError("Review host compatibility")
     client = pkg["dsh"]["client"]

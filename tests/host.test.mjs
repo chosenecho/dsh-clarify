@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { Readable } from 'node:stream';
 import {
-  apply,
+  register,
   analyzeInput,
   analyzeRepairInput,
   callModel,
@@ -43,6 +43,10 @@ function makeHarness(options = {}) {
   let disposed = false;
   const route = options.route === undefined ? { provider: 'mock', model: 'mock-model' } : options.route;
   const llm = {
+    async prepareCall(config, signal, configure) {
+      signal.throwIfAborted();
+      return { config: configure(config), stream: llm.stream };
+    },
     stream(options_) {
       calls.push(options_);
       const reply = typeof replies === 'function' ? replies(options_, calls.length - 1) : replies[calls.length - 1];
@@ -79,6 +83,8 @@ function makeHarness(options = {}) {
     effect(fn) { return fn(); },
     get(service) {
       switch (service) {
+        case 'auxiliaryModel': return {};
+        case 'settings': return { describe: () => [{ ns: 'auxiliary-model-together-clarify-rewrite', value: {} }] };
         case 'llm': return options.noLlm === true ? undefined : llm;
         case 'webServer': return webServer;
         case 'sessions':
@@ -96,7 +102,7 @@ function makeHarness(options = {}) {
       }
     },
   };
-  apply(ctx);
+  register(ctx, { resolve: async primary => ({ route: primary, configure: config => config }) });
   return {
     ctx,
     handler,
@@ -430,8 +436,8 @@ test('model routing: pending then lastUsed conversation selection, then header, 
   assert.deepEqual(routeFor(noSession.ctx, 's1'), fallback);
   const none = makeHarness({ noSession: true, defaultRoute: null });
   assert.equal(routeFor(none.ctx, 's1'), null);
-  const trimmed = makeHarness({ projectionState: { pending: { provider: ' conv ', model: ' model ', reasoningEffort: ' high ' } } });
-  assert.deepEqual(routeFor(trimmed.ctx, 's1'), { provider: 'conv', model: 'model', reasoningEffort: 'high' });
+  const exactIds = makeHarness({ projectionState: { pending: { provider: ' conv ', model: ' model ', reasoningEffort: ' high ' } } });
+  assert.deepEqual(routeFor(exactIds.ctx, 's1'), { provider: ' conv ', model: ' model ', reasoningEffort: 'high' });
 });
 
 test('no model service or no route yields NO_MODEL', async () => {
@@ -449,8 +455,8 @@ test('selected route including reasoning effort is passed to the model stream', 
   const result = await post(harness, { sessionId: 's1', draft: '已经清楚的请求' });
   assert.deepEqual(result.body, { ok: true, kind: 'enough' });
   assert.equal(harness.calls.length, 1);
-  assert.equal(harness.calls[0].provider, 'conv');
-  assert.equal(harness.calls[0].model, 'model');
+  assert.equal(harness.calls[0].provider, ' conv ');
+  assert.equal(harness.calls[0].model, ' model ');
   assert.equal(harness.calls[0].reasoningEffort, 'high');
   const plain = makeHarness({ replies: [enoughReply] });
   await post(plain, { sessionId: 's1', draft: '已经清楚的请求' });
@@ -522,7 +528,7 @@ test('model stream joins indexed text deltas, honors block-end and maps terminal
   assert.deepEqual(await callModel(blockOnly.llm, { route: { provider: 'p', model: 'm' }, system: 's', userText: 'u', maxTokens: 1 }), { ok: true, text: 'done' });
   assert.equal('reasoningEffort' in blockOnly.calls[0], false);
   const errored = scriptedStream({ finish: { kind: 'error', failure: { message: 'boom' } } });
-  assert.deepEqual(await callModel(errored.llm, { route: { provider: 'p', model: 'm' }, system: 's', userText: 'u', maxTokens: 1 }), { ok: false, code: 'UPSTREAM', message: 'boom' });
+  assert.deepEqual(await callModel(errored.llm, { route: { provider: 'p', model: 'm' }, system: 's', userText: 'u', maxTokens: 1 }), { ok: false, code: 'UPSTREAM', message: 'The model call failed.' });
   const cancelled = scriptedStream({ finish: { kind: 'aborted' } });
   assert.equal((await callModel(cancelled.llm, { route: { provider: 'p', model: 'm' }, system: 's', userText: 'u', maxTokens: 1 })).code, 'ABORTED');
   const truncated = scriptedStream({ chunks: [{ type: 'text-delta', index: 0, text: 'partial' }], finish: { kind: 'max-tokens' } });
@@ -530,7 +536,7 @@ test('model stream joins indexed text deltas, honors block-end and maps terminal
   const empty = scriptedStream({ finish: { kind: 'stop' } });
   assert.equal((await callModel(empty.llm, { route: { provider: 'p', model: 'm' }, system: 's', userText: 'u', maxTokens: 1 })).code, 'EMPTY_OUTPUT');
   const thrown = scriptedStream({ throw: new Error('socket closed') });
-  assert.deepEqual(await callModel(thrown.llm, { route: { provider: 'p', model: 'm' }, system: 's', userText: 'u', maxTokens: 1 }), { ok: false, code: 'UPSTREAM', message: 'socket closed' });
+  assert.deepEqual(await callModel(thrown.llm, { route: { provider: 'p', model: 'm' }, system: 's', userText: 'u', maxTokens: 1 }), { ok: false, code: 'UPSTREAM', message: 'The model call failed.' });
 });
 
 test('each model call times out after 60 seconds and aborts its stream', async (t) => {

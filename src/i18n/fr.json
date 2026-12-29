@@ -37,6 +37,8 @@
   "err_BAD_REQUEST": "Il manque des informations dans la requête. Le brouillon reste inchangé.",
   "err_NO_ANSWER": "Répondez à au moins une question ou annulez.",
   "err_NO_MODEL": "Aucun modèle disponible. Sélectionnez-en un dans DSH.",
+  "err_PREFERENCES_UNAVAILABLE": "Modèle de révision du brouillon non vérifié. Consultez Plugins → Clarifier ensemble → Paramètres. Si la tâche manque, rétablissez le service de modèles auxiliaires de DSH et les paramètres de la tâche avant de réessayer. Le brouillon et les réponses sont inchangés.",
+  "err_TEMPORARILY_UNAVAILABLE": "Les paramètres de mise en forme du brouillon changent ou n’ont pas pu être lus. Patientez ou vérifiez-les, puis réessayez. Le brouillon et les réponses sont inchangés.",
   "err_BAD_OUTPUT": "La réponse du modèle est inutilisable. Réessayez.",
   "err_EMPTY_OUTPUT": "Le modèle n’a renvoyé aucun texte. Réessayez.",
   "err_UPSTREAM": "Échec de l’appel au modèle. Le brouillon reste inchangé.",

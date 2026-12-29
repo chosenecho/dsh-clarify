@@ -37,6 +37,8 @@
   "err_BAD_REQUEST": "请求缺少必要信息，原稿未改动。",
   "err_NO_ANSWER": "至少回答一个问题，或者取消。",
   "err_NO_MODEL": "没有可用的模型，请先在 DSH 里选好模型。",
+  "err_PREFERENCES_UNAVAILABLE": "无法确认草稿整理模型。请检查「插件 → 一起说清 → 设置」。若找不到此项，请先恢复 DSH 辅助模型服务和任务设置，再重试。原稿和答案已保留。",
+  "err_TEMPORARILY_UNAVAILABLE": "草稿整理的设置正在变更或未能读取。请稍等或检查设置后重试。原稿和答案未改动。",
   "err_BAD_OUTPUT": "模型这次没有给出可用的结果，请再试一次。",
   "err_EMPTY_OUTPUT": "模型这次没有返回内容，请再试一次。",
   "err_UPSTREAM": "模型调用失败了，原稿未改动。",
