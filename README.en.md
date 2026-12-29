@@ -30,7 +30,9 @@ Questions and wording vary with your draft, recent conversation and model.
 
 [Ask AI to install this plugin (中文)](https://github.com/ChosenEcho/try-together/blob/main/document/install-ai.md)
 
-The plugin runs in the DeepSeek Harness web conversation interface. This release requires DSH `0.4.0-rc.1` exactly.
+Clarify Together `2.2.0` runs in the DeepSeek Harness web conversation interface and requires DSH `0.4.0-rc.1` exactly.
+
+After upgrading, draft rewrites default to the conversation model. To use the shared auxiliary model or a specific model, go to **Plugins → Clarify Together → Settings**. Questions still use the conversation model.
 
 **Migrating from Clarify request?** Disable and uninstall `dsh-clarify` and any local copies such as `@local/dsh-clarify` first. The package name changed to `dsh-clarify-together` in 2.0.0. The old package will not upgrade automatically. Running both can cause duplicate buttons.
 
