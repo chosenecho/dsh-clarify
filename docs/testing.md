@@ -23,7 +23,7 @@
 
 | 入口 | 何时运行 | 验证内容 |
 | --- | --- | --- |
-| 日常工程回归 | 每次修改默认运行 `npm run regression`；合并请求与 main 推送由[本仓 CI](../.github/workflows/test.yml)执行同一命令 | L0–L2 自动化检查：构建产物、规则与状态、模拟宿主交互、八语言、打包与安装入口。不连真实 DSH、真实模型或其他插件仓 |
+| 日常工程回归 | 每次修改默认运行 `npm run regression`；合并请求与 main 推送由[本仓 CI](../.github/workflows/test.yml)依次运行 `npm run regression` 和 `npm run test:mutation` | L0–L2 自动化检查：构建产物、规则与状态、模拟宿主交互、八语言、打包与安装入口。不连真实 DSH、真实模型或其他插件仓 |
 | 产品体验验证 | 不默认运行。用户要求，或任何可能影响用户体验的改动（不限 UI，包括写回、恢复、取消、版本、引用附件等）必须验证受影响部分 | L3 在隔离 DSH 中实际操作；L4 仅在需要时用真实模型核对请求、解析与写回链路。核对请求接收方是否符合设置，不评价模型优劣、提问必要性或内容质量 |
 
 只修改测试、测试说明或覆盖表且不改变产品行为时，日常工程回归即可；行为可能影响用户体验时，按下方实际操作清单补做受影响的产品体验验证。
@@ -37,13 +37,18 @@ python -m pip install PyYAML==6.0.2
 npm run regression
 ```
 
-[独立执行器](../tests/regression/run.py)复制 Git 已跟踪及未忽略的新文件到临时目录。构建和单测只依赖 Node 内置模块。不读取个人 DSH 配置，不要求模型、麦克风或其他插件仓。按[覆盖表](coverage.md)核对 L0–L2；日常回归不包含 L3、L4。合并请求与 main 推送通过[本仓 CI](../.github/workflows/test.yml)执行相同命令。
+[独立执行器](../tests/regression/run.py)复制 Git 已跟踪及未忽略的新文件到临时目录。构建和单测只依赖 Node 内置模块。不读取个人 DSH 配置，不要求模型、麦克风或其他插件仓。按[覆盖表](coverage.md)核对 L0–L2；日常回归不包含 L3、L4。L2 打包核验兼容 npm 11 返回的单项数组与 npm 12 按包名索引的单项对象，两种格式都只接受唯一记录，仍核对真实包的身份、版本、文件名与 SHA-512 完整性。合并请求与 main 推送由[本仓 CI](../.github/workflows/test.yml)运行 `npm run regression`，随后运行 `npm run test:mutation`。
 
 - 平时用 `npm test` 快速定位失败。主动修改源码后运行 `npm run build` 更新产物，复查差异再执行完整回归。
 - 命令退出 0 且 `.regression/report.json` 显示 PASS 才通过。检查每步退出码、构建差异、用例状态、基线差异及包摘要。执行器另跑 8 项基线自检，不计入产品用例。
 - [基线](../tests/regression/baseline.json)按文件路径与用例名称比对，记录测试源码的 SHA-256，统一换行后计算。失败、重复、跳过、TODO、增删改名及断言文件改动都会阻断普通回归。摘要无法判断断言是否变弱，仍须审阅差异。
 - 有意新增或修改测试时先确认行为符合需求，再运行 `npm run baseline:update`。删除或改名须同时审查旧场景去向，再用 `npm run baseline:update -- --allow-removal`。检查基线差异后重跑普通回归。CI 禁止更新基线。
 - 反例自检：新增或重做关键断言时，在临时隔离副本中故意引入对应该断言的错误（不修改工作树产品源码），运行定向用例确认失败且失败原因对应；副本不提交、不打包。记录反例、触发失败用例和完整回归结果后，再交产品组复核。
+
+## 属性测试与定向变异
+
+- 属性测试：`npm run test:property` 在临时副本中只运行 `tests/host.test.mjs` 内名称以 `Property ` 开头的顶层 Node 用例，并核对实际结果与独立预期。默认种子为 `20261230`，可用环境变量 `TEST_SEED` 覆盖为十进制 uint32（PowerShell 用 `$env:TEST_SEED='42'; npm.cmd run test:property`，sh 用 `TEST_SEED=42 npm run test:property`）。失败信息给出种子、样本序号与序列化样本，使用同一种子可复现。`Property validateAnswers matches independent Unicode and count rules for seeded random payloads` 生成 256 组随机答案载荷，独立计算合法性与规范化结果，核对接受的答案完整保留、拒绝码准确、原输入未被改写。该用例也是普通顶层 Node 用例，随 `npm test` 和日常回归以默认种子执行，不替代正常回归；专项结果写入 `.regression/property.json`。
+- 定向变异：`npm run test:mutation` 在临时副本中先跑正常对照，再按[变异清单](../tests/regression/mutations.json)逐项只替换一处源码锚点，每项只运行用例名精确匹配的单个顶层 Node 用例，断言失败才算检出。当前六项覆盖答案四题上限与四选上限、选项 120 与补充 500 按 Unicode 字符计数（误作 UTF-16 长度时检出），以及草稿 8000 与补充 500 的边界比较；前四项是本次补齐的漏检边界与计数，后两项是原有用例已能检出的样本。未检出、样本锚点失效、对照未通过或执行错误均返回非零；结果写入 `.regression/mutation.json`。两类专项都由测试执行器在临时副本中运行，不改写工作树产品源码；用例或基线变化按上文基线流程复核。
 
 ## 功能测试的模型输出与用量
 
