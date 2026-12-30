@@ -34,6 +34,7 @@
       "write refusal offers a copy-only suggestion without replacing the draft or sending"
     ],
     "tests/composer.test.mjs": [
+      "Clarify and restore work without a mode picker and never send the draft",
       "DOM reading rejects stale text, mismatched chips, blocked nodes and non-plain phases",
       "IME owns Enter and Escape, ordinary Enter stays inside the answer field",
       "blank, attachment-only, reference-only and non-editable drafts stay disabled without a request",
@@ -95,6 +96,7 @@
       "validation distinguishes reordered parameters from missing or broken tokens"
     ],
     "tests/rewrite.test.mjs": [
+      "a selected rewrite route remains isolated and prepared for PTC or explicit legacy presets",
       "active empty preference means primary, explicit and automatic selections apply on the next rewrite",
       "cancel during selection or preparation blocks a late dispatch",
       "cancellation interrupts a stuck catalog lookup without sending draft text",
@@ -112,15 +114,15 @@
   "testSources": {
     "scripts/check-i18n.mjs": "03227a0c4617f6892d8f3644af7ab8bcf8df243c496fe7b1c61b050fe6e0588e",
     "tests/client.test.mjs": "d00b8f0ea763d5fd14f4028e49279b76c847b6d03c1ff774b5a26d3a89da1711",
-    "tests/composer.test.mjs": "b6d2364c225e229a519926f28ab20480354cff6254e0af584163337f26972781",
+    "tests/composer.test.mjs": "c263aa8189aa50c348a54c2dd0b7d06a6082e256bf292631db153d26e6968970",
     "tests/host.test.mjs": "b03656874f8cb56f5dca169eb915d6e5e036604357c143e406894938ad3d912c",
     "tests/i18n.test.mjs": "f5c38afbe2b0d159ab8277f6bb86f4834a753a2555eaea1deaa97be552f3ad1d",
-    "tests/regression/checks.py": "a56dd5ae96ac3b5cbc379df99f59fb7965608f7823734d280f7c1882d19324f3",
+    "tests/regression/checks.py": "18cdc6facb196a293a6ecc4429de2ea72046b6e2aa2cdac1260dbb198c96f8c7",
     "tests/regression/compare.py": "22da5f55312fdda28a143cbcd7cb3e02c89cce4f71a0658a8fa513f1a2947680",
     "tests/regression/entry.mjs": "c1d4d245fe9781ecb42b044b9c223d40c0de5f802235c113ce15d214df152787",
     "tests/regression/reporter.mjs": "b5953c87e82437cd3b89abefe8e413426ecd0760f93e424a1a87de774d95e77d",
-    "tests/regression/run.py": "40a9e1c2808f302b201797da70b1d3a27939254e37a5cbd52bddb2571863ac8c",
-    "tests/regression/test_compare.py": "efd4b1a27d89850d3b6169d60b1df14da1b924d3b8717bd109b6ce92a82e3f1f",
-    "tests/rewrite.test.mjs": "50b3e3132cc0b03bcb95643b74c948231f6d9f779d5199860d7e979a5cb41295"
+    "tests/regression/run.py": "237a510e9e40d17879e6ff9c1224a25fe07a27b2d19d15e296f34f0823ab9f86",
+    "tests/regression/test_compare.py": "271cb2bd68d90f253e56c59e78a875069436cdbe69e82120f50f406cbfd98c99",
+    "tests/rewrite.test.mjs": "a0c5be0d8b1b5a6751cb43666f630cb76f3542588c2c87bf89107b92eec8ef62"
   }
 }

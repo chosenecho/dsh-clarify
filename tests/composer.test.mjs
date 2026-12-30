@@ -681,6 +681,22 @@ test('wide activity retires answers, a pending write or an existing restore with
   }
 });
 
+test('Clarify and restore work without a mode picker and never send the draft', async () => {
+  const c = composer('检查草稿结构');
+  c.input.phase = 'plain';
+  assert.equal(c.get('btn').props.disabled, false);
+  await c.answer();
+  assert.equal(c.input.draft, '生成网页');
+  assert.deepEqual(c.sends, []);
+  assert.ok(c.get('link'));
+  assert.deepEqual(c.writes, [{ text: '生成网页', start: 0, end: 6, draftRev: 7 }]);
+  assert.equal(c.input.draftRev, 8);
+  c.get('link').props.onClick();
+  assert.equal(c.input.draft, '检查草稿结构');
+  assert.equal(c.input.draftRev, 9);
+  assert.deepEqual(c.sends, []);
+});
+
 test('busy activity before observer delivery vetoes write, restore and clipboard access', async () => {
   for (const phase of ['generating', 'done', 'copy']) {
     const c = composer();
