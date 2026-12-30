@@ -1,7 +1,8 @@
 import copy
+import json
 import unittest
 from compare import blockers, compare, manifest
-from checks import catalog
+from checks import catalog, packed_entry
 from pathlib import Path
 
 
@@ -33,6 +34,7 @@ class BaselineTests(unittest.TestCase):
         for status in ("FAIL", "TODO", "SKIP", "ERROR"):
             self.cases[0]["status"] = status
             self.assertTrue(blockers(self.diff(), update=True, allow_removal=True))
+            self.assertTrue(blockers(self.diff()))
 
     def test_removal_requires_explicit_review(self):
         self.cases.pop()
@@ -55,6 +57,18 @@ class BaselineTests(unittest.TestCase):
         self.assertNotEqual(catalog({"text": "{a} {b}"}), catalog({"text": "{a}"}))
         with self.assertRaises(ValueError):
             catalog({"text": " "})
+
+    def test_npm_pack_array_and_major_twelve_name_map(self):
+        item = {"id": "sample@1.0.0", "filename": "sample-1.0.0.tgz", "integrity": "sha512-test" + "A" * 82 + "=="}
+        self.assertEqual(packed_entry(json.dumps([item]), "sample"), item)
+        self.assertEqual(packed_entry(json.dumps({"sample": item}), "sample"), item)
+        for invalid in ([], {"other": item}, {"other": [], "extra": []}, [item, item], "sample",
+                        {"sample": {"filename": "other.tgz"}}, {"sample": {"name": "other", "filename": item["filename"]}},
+                        {"sample": {"filename": item["filename"], "integrity": "sha256-test"}},
+                        {"sample": {"filename": item["filename"], "integrity": "sha512-short"}},
+                        {"other": item, "extra": item}):
+            with self.assertRaises(ValueError):
+                packed_entry(json.dumps(invalid), "sample")
 
 
 if __name__ == "__main__":

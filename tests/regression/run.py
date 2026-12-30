@@ -11,7 +11,7 @@ import sys
 import tarfile
 import tempfile
 
-from checks import artifacts, verify_package
+from checks import artifacts, packed_entry, verify_package
 from compare import blockers, compare, manifest
 
 HERE = Path(__file__).resolve().parent
@@ -107,8 +107,8 @@ def run(temp, report, args):
     if any(report["steps"].values()):
         raise RuntimeError("Failed test process, see report")
 
-    packed = json.loads(step("L2 npm pack", NPM, "pack", "--ignore-scripts", "--json",
-                             "--pack-destination", temp, capture=True))[0]
+    packed = packed_entry(step("L2 npm pack", NPM, "pack", "--ignore-scripts", "--json",
+                               "--pack-destination", temp, capture=True), PACKAGE)
     report["packageIntegrity"] = packed["integrity"]
     tarball = temp / packed["filename"]
     integrity = "sha512-" + base64.b64encode(hashlib.sha512(tarball.read_bytes()).digest()).decode()
