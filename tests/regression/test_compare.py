@@ -4,19 +4,20 @@ import unittest
 from probes import verdict
 from run import pack_record
 from compare import blockers, compare, manifest
-from checks import catalog
+from checks import catalog, packed_entry
 from pathlib import Path
 
 
 class RunnerTests(unittest.TestCase):
     def test_single_candidate_in_both_pack_formats(self):
         pkg = dict(name='sample', version='1.2.3')
-        item = dict(pkg, filename='sample-1.2.3.tgz', integrity='sha512-example')
+        item = dict(pkg, filename='sample-1.2.3.tgz', integrity='sha512-' + 'A' * 86 + '==')
         for data in ([item], {'sample': item}):
             self.assertEqual(pack_record(json.dumps(data), pkg), item)
         for data in ([], {}, [item, item], {'other': item}, {'sample': item, 'other': item},
                      [None], [dict(item, name='other')], [dict(item, version='1.2.4')],
-                     [dict(item, filename='../file.tgz')], [dict(item, integrity=None)]):
+                     [dict(item, filename='../file.tgz')], [dict(item, integrity=None)],
+                     [dict(item, integrity='sha512-invalid')]):
             with self.subTest(data=data), self.assertRaises(ValueError):
                 pack_record(json.dumps(data), pkg)
 
@@ -59,6 +60,7 @@ class BaselineTests(unittest.TestCase):
         for status in ("FAIL", "TODO", "SKIP", "ERROR"):
             self.cases[0]["status"] = status
             self.assertTrue(blockers(self.diff(), update=True, allow_removal=True))
+            self.assertTrue(blockers(self.diff()))
 
     def test_removal_requires_explicit_review(self):
         self.cases.pop()
@@ -81,6 +83,18 @@ class BaselineTests(unittest.TestCase):
         self.assertNotEqual(catalog({"text": "{a} {b}"}), catalog({"text": "{a}"}))
         with self.assertRaises(ValueError):
             catalog({"text": " "})
+
+    def test_npm_pack_array_and_major_twelve_name_map(self):
+        item = {"id": "sample@1.0.0", "filename": "sample-1.0.0.tgz", "integrity": "sha512-test" + "A" * 82 + "=="}
+        self.assertEqual(packed_entry(json.dumps([item]), "sample"), item)
+        self.assertEqual(packed_entry(json.dumps({"sample": item}), "sample"), item)
+        for invalid in ([], {"other": item}, {"other": [], "extra": []}, [item, item], "sample",
+                        {"sample": {"filename": "other.tgz"}}, {"sample": {"name": "other", "filename": item["filename"]}},
+                        {"sample": {"filename": item["filename"], "integrity": "sha256-test"}},
+                        {"sample": {"filename": item["filename"], "integrity": "sha512-short"}},
+                        {"other": item, "extra": item}):
+            with self.assertRaises(ValueError):
+                packed_entry(json.dumps(invalid), "sample")
 
 
 if __name__ == "__main__":

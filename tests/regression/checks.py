@@ -23,6 +23,20 @@ def artifacts(work):
             for name in OUTPUTS if (work / name).is_file()}
 
 
+def packed_entry(output, package):
+    """Select this package from an npm pack array or npm 12's name map."""
+    data = json.loads(output)
+    if isinstance(data, list) and len(data) == 1:
+        data = {package: data[0]}
+    if isinstance(data, dict) and len(data) == 1:
+        name, entry = next(iter(data.items()))
+        if (name == package and isinstance(entry, dict)
+                and isinstance(entry.get("filename"), str) and entry.get("name", name) == package
+                and isinstance(entry.get("integrity"), str) and re.fullmatch(r"sha512-[A-Za-z0-9+/]{86}==", entry["integrity"])):
+            return entry
+    raise ValueError("Unexpected npm pack result shape or package name")
+
+
 def verify_package(source, installed):
     pkg = json.loads((installed / "package.json").read_bytes())
     identity = pkg["name"]
@@ -42,7 +56,7 @@ def verify_package(source, installed):
         raise ValueError("Check task disclosure and message limit")
     if "task.json" not in pkg["files"]:
         raise ValueError("Missing auxiliary task locale in package files")
-    if pkg["engines"]["dsh"] != ">=0.4.0-rc.1 <=0.4.0-rc.2":
+    if pkg["engines"]["dsh"] != "0.4.1-alpha.1":
         raise ValueError("Review host compatibility")
     client = pkg["dsh"]["client"]
     if client["platform"] != "web" or not client["immediately"] or (

@@ -47,15 +47,10 @@ def copy_worktree(target):
 
 def pack_record(output, pkg):
     """npm 11 emits an array, npm 12 keys each record by package name."""
-    data = json.loads(output)
+    from checks import packed_entry
     name = pkg['name']
-    if isinstance(data, list) and len(data) == 1:
-        record = data[0]
-    elif isinstance(data, dict) and list(data) == [name]:
-        record = data[name]
-    else:
-        raise ValueError(f'npm pack must return exactly one record for {name}')
-    if not isinstance(record, dict) or any(record.get(k) != pkg[k] for k in ('name', 'version')):
+    record = packed_entry(output, name)
+    if any(record.get(k) != pkg[k] for k in ('name', 'version')):
         raise ValueError('npm pack identity differs from the candidate')
     if record.get('filename') != f"{name}-{pkg['version']}.tgz" or not record.get('integrity'):
         raise ValueError('Unexpected npm pack filename or missing integrity')

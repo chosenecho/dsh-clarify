@@ -30,7 +30,9 @@ Questions and wording vary with your draft, recent conversation and model.
 
 [Ask AI to install this plugin (中文)](https://github.com/ChosenEcho/try-together/blob/main/document/install-ai.md)
 
-Clarify Together `2.2.1` runs in the DeepSeek Harness web conversation interface and supports DSH `0.4.0-rc.1` through `0.4.0-rc.2`.
+This Alpha candidate runs in the DeepSeek Harness web conversation interface and supports DSH `0.4.1-alpha.1`; the release version is not yet determined.
+
+Use Clarify on the right side of the composer in the default Agent Mode (`ptc`) or in traditional mode (`standard`). Review the revised draft and send it when you are ready.
 
 After upgrading, draft rewrites default to the conversation model. To use the shared auxiliary model or a specific model, go to **Plugins → Clarify Together → Settings**. Questions still use the conversation model.
 

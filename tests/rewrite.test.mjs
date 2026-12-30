@@ -183,3 +183,27 @@ test('invalid answers do not consult the slot', async () => {
   assert.equal(result.code, 'NO_ANSWER');
   assert.deepEqual([...f.selected, ...f.prepared, ...f.sent, ...f.direct], []);
 });
+
+test('a selected rewrite route remains isolated and prepared for PTC or explicit legacy presets', async () => {
+  for (const preset of ['ptc', 'standard', 'chat', 'minimal']) {
+    const f = fixture();
+    const views = [];
+    const presets = { selected: () => preset };
+    f.services.agentPresets = new Proxy(presets, {
+      get(target, key) { views.push(key); return target[key]; },
+      ownKeys(target) { views.push(...Reflect.ownKeys(target)); return Reflect.ownKeys(target); },
+    });
+    assert.equal((await f.run()).ok, true);
+    assert.deepEqual(views, []);
+    assert.deepEqual(f.selected.map(s => s.route), [primary]);
+    assert.deepEqual(f.prepared.map(p => p.config), [{ ...helper, maxTokens: 3072, temperature: 0.2 }]);
+    assert.equal(f.sent.length, 1);
+    assert.equal(f.sent[0].tools, undefined);
+    assert.equal(f.direct.length, 0);
+  }
+  const f = fixture();
+  f.services.agentPresets = {};
+  assert.equal((await f.run()).ok, true);
+  assert.equal(f.sent.length, 1);
+  assert.equal(f.direct.length, 0);
+});
