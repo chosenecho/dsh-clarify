@@ -1,0 +1,50 @@
+[
+  {
+    "id": "answers-max-off-by-one",
+    "file": "index.js",
+    "before": "if (!Array.isArray(rawAnswers) || rawAnswers.length < MIN_QUESTIONS || rawAnswers.length > MAX_QUESTIONS) {",
+    "after": "if (!Array.isArray(rawAnswers) || rawAnswers.length < MIN_QUESTIONS || rawAnswers.length >= MAX_QUESTIONS) {",
+    "test": "tests/host.test.mjs",
+    "name": "answer limits: four questions and four selections are accepted with complete normalized content"
+  },
+  {
+    "id": "selected-max-off-by-one",
+    "file": "index.js",
+    "before": "if (!Array.isArray(raw.selected) || raw.selected.length > MAX_OPTIONS) return failure('BAD_REQUEST');",
+    "after": "if (!Array.isArray(raw.selected) || raw.selected.length >= MAX_OPTIONS) return failure('BAD_REQUEST');",
+    "test": "tests/host.test.mjs",
+    "name": "answer limits: four questions and four selections are accepted with complete normalized content"
+  },
+  {
+    "id": "other-utf16-length",
+    "file": "index.js",
+    "before": "if (charLength(other) > MAX_OTHER_CHARS) return failure('BAD_REQUEST');",
+    "after": "if (other.length > MAX_OTHER_CHARS) return failure('BAD_REQUEST');",
+    "test": "tests/host.test.mjs",
+    "name": "Unicode limits: options at 120 and other at 500 characters count code points"
+  },
+  {
+    "id": "option-utf16-length",
+    "file": "index.js",
+    "before": "if (charLength(text) > MAX_OPTION_CHARS) return failure('BAD_REQUEST');",
+    "after": "if (text.length > MAX_OPTION_CHARS) return failure('BAD_REQUEST');",
+    "test": "tests/host.test.mjs",
+    "name": "Unicode limits: options at 120 and other at 500 characters count code points"
+  },
+  {
+    "id": "draft-8000-boundary",
+    "file": "index.js",
+    "before": "if (charLength(draft) > MAX_DRAFT_CHARS) return failure('TOO_LONG');",
+    "after": "if (charLength(draft) >= MAX_DRAFT_CHARS) return failure('TOO_LONG');",
+    "test": "tests/host.test.mjs",
+    "name": "draft limits count Unicode characters and only a leading slash marks a command"
+  },
+  {
+    "id": "other-500-boundary",
+    "file": "index.js",
+    "before": "if (charLength(other) > MAX_OTHER_CHARS) return failure('BAD_REQUEST');",
+    "after": "if (charLength(other) >= MAX_OTHER_CHARS) return failure('BAD_REQUEST');",
+    "test": "tests/host.test.mjs",
+    "name": "answer validation rejects malformed payloads before any model call"
+  }
+]

@@ -381,6 +381,128 @@ test('answer payload errors from the HTTP route', async () => {
   assert.equal(harness.calls.length, 0);
 });
 
+test('answer limits: four questions and four selections are accepted with complete normalized content', async () => {
+  const minimalAnswers = (count) => Array.from({ length: count }, (_, index) => ({
+    question: `问题${index + 1}`,
+    multiple: false,
+    selected: [`选项${index + 1}`],
+    other: '',
+  }));
+  assert.equal(validateAnswers(minimalAnswers(0)).code, 'BAD_REQUEST');
+  for (const count of [1, 3, 4]) {
+    assert.equal(validateAnswers(minimalAnswers(count)).ok, true, `questions=${count}`);
+  }
+  assert.equal(validateAnswers(minimalAnswers(5)).code, 'BAD_REQUEST');
+  const selectCounts = (count) => [{
+    question: '多选问题',
+    multiple: true,
+    selected: Array.from({ length: count }, (_, index) => `选项${index + 1}`),
+    other: '',
+  }];
+  for (const count of [1, 2, 3, 4]) {
+    assert.equal(validateAnswers(selectCounts(count)).ok, true, `selected=${count}`);
+  }
+  assert.equal(validateAnswers(selectCounts(5)).code, 'BAD_REQUEST');
+
+  const answers = [
+    { question: '  第一题  怎么写  ', multiple: false, selected: [' 甲 ', '甲', ''], other: '  说明一  ' },
+    { question: '第二题', multiple: true, selected: ['乙一', '乙二', '乙三', '乙四'], other: '' },
+    { question: '第三题', multiple: true, selected: [], other: '只填补充' },
+    { question: '第四题', selected: ['丁'], other: '' },
+  ];
+  const snapshot = JSON.stringify(answers);
+  const checked = validateAnswers(answers);
+  assert.equal(checked.ok, true);
+  assert.deepEqual(checked.answers, [
+    { question: '第一题 怎么写', multiple: false, selected: ['甲'], other: '说明一' },
+    { question: '第二题', multiple: true, selected: ['乙一', '乙二', '乙三', '乙四'], other: '' },
+    { question: '第三题', multiple: true, selected: [], other: '只填补充' },
+    { question: '第四题', multiple: false, selected: ['丁'], other: '' },
+  ]);
+  assert.equal(JSON.stringify(answers), snapshot);
+  assert.equal(validateAnswers([...answers, minimalAnswers(1)[0]]).code, 'BAD_REQUEST');
+
+  const harness = makeHarness({ replies: [{ text: '整理后的草稿' }] });
+  const result = await post(harness, { sessionId: 's1', draft: '帮我做一个登录页', answers });
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.body, { ok: true, kind: 'clear', text: '整理后的草稿', changed: true });
+  assert.equal(harness.calls.length, 1);
+  assert.equal(
+    harness.calls[0].messages[0].content[0].text,
+    'DRAFT:\n帮我做一个登录页\n\nANSWERS:\nQ: 第一题 怎么写\nA: 甲; 说明一\nQ: 第二题\nA: 乙一; 乙二; 乙三; 乙四\nQ: 第三题\nA: 只填补充\nQ: 第四题\nA: 丁',
+  );
+});
+
+test('invalid answer boundaries are rejected before any model call', async () => {
+  const harness = makeHarness({ replies: [{ text: '不应到达模型' }] });
+  const base = { question: '还有别的吗？', multiple: false, selected: ['甲'], other: '' };
+  const cases = [
+    { label: 'zero answers', code: 'BAD_REQUEST', answers: [] },
+    { label: 'five questions', code: 'BAD_REQUEST', answers: Array.from({ length: 5 }, (_, index) => ({ ...base, question: `第${index + 1}题` })) },
+    { label: 'five selected', code: 'BAD_REQUEST', answers: [{ ...base, selected: ['一', '二', '三', '四', '五'] }] },
+    { label: 'option 121', code: 'BAD_REQUEST', answers: [{ ...base, selected: ['😀'.repeat(121)] }] },
+    { label: 'question 201', code: 'BAD_REQUEST', answers: [{ ...base, question: '😀'.repeat(201) }] },
+    { label: 'other 501', code: 'BAD_REQUEST', answers: [{ ...base, selected: [], other: '😀'.repeat(501) }] },
+    { label: 'blank answer', code: 'NO_ANSWER', answers: [{ ...base, selected: [], other: ' \n ' }] },
+    { label: 'null item', code: 'BAD_REQUEST', answers: [null] },
+  ];
+  for (const item of cases) {
+    const result = await post(harness, { sessionId: 's1', draft: '帮我做一个登录页', answers: item.answers });
+    assert.equal(result.status, 200, item.label);
+    assert.equal(result.body.ok, false, item.label);
+    assert.equal(result.body.code, item.code, item.label);
+    assert.equal('text' in result.body, false, item.label);
+  }
+  assert.equal(harness.calls.length, 0);
+});
+
+test('Unicode limits: options at 120 and other at 500 characters count code points', () => {
+  const astral = '😀';
+  const optionAnswer = (text) => ({ question: '选哪一个？', multiple: true, selected: [text], other: '' });
+  const otherAnswer = (text) => ({ question: '还有什么补充？', multiple: false, selected: [], other: text });
+  for (const [count, ok] of [[119, true], [120, true], [121, false]]) {
+    for (const value of [astral.repeat(count), '选'.repeat(count)]) {
+      const checked = validateAnswers([optionAnswer(value)]);
+      assert.equal(checked.ok, ok, `option code points=${count} utf16=${value.length}`);
+      if (ok) {
+        assert.equal(checked.answers[0].selected[0], value);
+        assert.equal(Array.from(checked.answers[0].selected[0]).length, count);
+      }
+    }
+  }
+  const maxOption = astral.repeat(119) + '选';
+  assert.equal(Array.from(maxOption).length, 120);
+  assert.equal(maxOption.length, 239);
+  const acceptedOption = validateAnswers([optionAnswer('  ' + maxOption + '  ')]);
+  assert.equal(acceptedOption.ok, true);
+  assert.deepEqual(acceptedOption.answers, [{ question: '选哪一个？', multiple: true, selected: [maxOption], other: '' }]);
+
+  for (const [count, ok] of [[499, true], [500, true], [501, false]]) {
+    for (const value of [astral.repeat(count), '字'.repeat(count)]) {
+      const checked = validateAnswers([otherAnswer(value)]);
+      assert.equal(checked.ok, ok, `other code points=${count} utf16=${value.length}`);
+      if (ok) {
+        assert.equal(checked.answers[0].other, value);
+        assert.equal(Array.from(checked.answers[0].other).length, count);
+      }
+    }
+  }
+  const maxOther = astral.repeat(499) + '字';
+  assert.equal(Array.from(maxOther).length, 500);
+  assert.equal(maxOther.length, 999);
+  const acceptedOther = validateAnswers([otherAnswer(' \n' + maxOther + '\t ')]);
+  assert.equal(acceptedOther.ok, true);
+  assert.deepEqual(acceptedOther.answers, [{ question: '还有什么补充？', multiple: false, selected: [], other: maxOther }]);
+  const spacedOther = astral.repeat(249) + '  ' + astral.repeat(249);
+  assert.equal(Array.from(spacedOther).length, 500);
+  assert.equal(validateAnswers([otherAnswer(spacedOther)]).answers[0].other, spacedOther);
+  assert.equal(validateAnswers([otherAnswer(spacedOther + '字')]).code, 'BAD_REQUEST');
+
+  const maxQuestion = astral.repeat(200);
+  assert.equal(validateAnswers([{ question: maxQuestion, multiple: false, selected: ['甲'], other: '' }]).ok, true);
+  assert.equal(validateAnswers([{ question: maxQuestion + '字', multiple: false, selected: ['甲'], other: '' }]).code, 'BAD_REQUEST');
+});
+
 test('local guards reject blank, non-string, overlong and slash-command drafts before any model call', async () => {
   const harness = makeHarness({ replies: [] });
   const cases = [
@@ -734,4 +856,148 @@ test('HTTP validation rejects wrong path, method, malformed JSON, non-object and
   assert.equal((await post(accepted, { draft: '已经清楚' }, { url: API + '/' })).status, 200);
   assert.equal((await post(accepted, { draft: '已经清楚' }, { url: API + '?source=test' })).status, 200);
   assert.equal(accepted.calls.length, 2);
+});
+
+test('Property validateAnswers matches independent Unicode and count rules for seeded random payloads', () => {
+  const rawSeed = process.env.TEST_SEED;
+  if (rawSeed !== undefined && (!/^[0-9]+$/.test(rawSeed) || BigInt(rawSeed) >= 2n ** 32n)) {
+    assert.fail('TEST_SEED must be a decimal uint32');
+  }
+  const seed = rawSeed === undefined ? 20261230 : Number(rawSeed);
+  let state = seed >>> 0;
+  const random = () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let value = state;
+    value = Math.imul(value ^ (value >>> 15), value | 1);
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+  };
+  const pick = (items) => items[Math.floor(random() * items.length)];
+  const chance = (numerator, denominator) => random() < numerator / denominator;
+  const randomInt = (max) => Math.floor(random() * max);
+
+  const normalizeInline = (value) => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '');
+  const codePointLength = (text) => Array.from(text).length;
+  const expectedValidation = (rawAnswers) => {
+    if (!Array.isArray(rawAnswers) || rawAnswers.length < 1 || rawAnswers.length > 4) {
+      return { ok: false, code: 'BAD_REQUEST' };
+    }
+    const answers = [];
+    let anyAnswered = false;
+    for (const raw of rawAnswers) {
+      if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, code: 'BAD_REQUEST' };
+      const question = normalizeInline(raw.question);
+      if (question === '' || codePointLength(question) > 200) return { ok: false, code: 'BAD_REQUEST' };
+      let multiple = false;
+      if (raw.multiple !== undefined) {
+        if (typeof raw.multiple !== 'boolean') return { ok: false, code: 'BAD_REQUEST' };
+        multiple = raw.multiple;
+      }
+      if (!Array.isArray(raw.selected) || raw.selected.length > 4) return { ok: false, code: 'BAD_REQUEST' };
+      const selected = [];
+      for (const item of raw.selected) {
+        if (typeof item !== 'string') return { ok: false, code: 'BAD_REQUEST' };
+        const text = normalizeInline(item);
+        if (text === '') continue;
+        if (codePointLength(text) > 120) return { ok: false, code: 'BAD_REQUEST' };
+        if (!selected.includes(text)) selected.push(text);
+      }
+      let other = '';
+      if (raw.other !== undefined) {
+        if (typeof raw.other !== 'string') return { ok: false, code: 'BAD_REQUEST' };
+        other = raw.other.trim();
+        if (codePointLength(other) > 500) return { ok: false, code: 'BAD_REQUEST' };
+      }
+      if (selected.length > 0 || other !== '') anyAnswered = true;
+      answers.push({ question, multiple, selected, other });
+    }
+    if (!anyAnswered) return { ok: false, code: 'NO_ANSWER' };
+    return { ok: true, answers };
+  };
+
+  const astral = ['😀', '𠮷', '🧪'];
+  const inline = ['😀', '𠮷', '🧪', '字', 'é', 'a', 'Z'];
+  const coreOfLength = (length) => {
+    let out = '';
+    for (let index = 0; index < length; index += 1) {
+      out += index % 3 === 0 ? pick(astral) : pick(inline);
+    }
+    return out;
+  };
+  const inlineValue = (targets, prefix) => {
+    const target = pick(targets);
+    const core = target < 0 ? prefix + randomInt(1000) : coreOfLength(target);
+    return chance(1, 4) ? `  ${core} ` : core;
+  };
+  const questionValue = () => {
+    if (chance(1, 20)) return pick(['   ', coreOfLength(201), null, 5]);
+    return inlineValue([-1, -1, -1, -1, 199, 200, 200], '问题');
+  };
+  const optionValue = () => {
+    if (chance(1, 20)) return pick([coreOfLength(121), 3, null]);
+    if (chance(1, 12)) return ' \t ';
+    return inlineValue([-1, -1, -1, -1, 119, 120, 120], '选项');
+  };
+  const selectedValue = () => {
+    if (chance(1, 34)) return pick(['not-an-array', null, 5]);
+    const count = pick([0, 1, 1, 2, 2, 3, 4, 4, 4]);
+    const items = Array.from({ length: count }, () => optionValue());
+    if (items.length >= 2 && chance(1, 4)) items[randomInt(items.length)] = ` ${items[0]} `;
+    if (items.length >= 1 && chance(1, 7)) items[randomInt(items.length)] = ' \t ';
+    return items;
+  };
+  const otherValue = () => {
+    const roll = random();
+    if (roll < 0.25) return undefined;
+    if (roll < 0.45) return '';
+    if (roll < 0.55) return pick(['   ', ' \n\t ']);
+    if (roll < 0.59) return pick([coreOfLength(501), 9, null]);
+    const target = pick([-1, -1, -1, 499, 500, 500]);
+    const core = target < 0 ? '补充' + randomInt(1000) : coreOfLength(target);
+    return chance(1, 4) ? `  ${core}\t` : core;
+  };
+  const multipleValue = () => {
+    const roll = random();
+    if (roll < 0.04) return pick(['yes', 0, null]);
+    if (roll < 0.3) return undefined;
+    return chance(1, 2);
+  };
+  const answerItem = () => {
+    if (chance(1, 60)) return pick([null, [], 'text']);
+    const raw = { question: questionValue(), selected: selectedValue(), other: otherValue() };
+    const multiple = multipleValue();
+    if (multiple !== undefined) raw.multiple = multiple;
+    return raw;
+  };
+  const payload = () => {
+    if (chance(1, 30)) return pick([null, {}, 'answers', 5]);
+    const count = pick([1, 1, 2, 3, 4, 4, 4, 5]);
+    return Array.from({ length: count }, () => answerItem());
+  };
+
+  let accepted = 0;
+  let rejected = 0;
+  for (let sample = 0; sample < 256; sample += 1) {
+    const raw = payload();
+    const snapshot = JSON.stringify(raw);
+    const expected = expectedValidation(raw);
+    const context = `seed=${seed} sample=${sample} payload=${snapshot}`;
+    let actual;
+    try {
+      actual = validateAnswers(raw);
+    } catch (error) {
+      assert.fail(`${context} threw ${error?.stack ?? error}`);
+    }
+    if (expected.ok) {
+      accepted += 1;
+      assert.equal(actual.ok, true, context);
+      assert.deepEqual(actual.answers, expected.answers, context);
+    } else {
+      rejected += 1;
+      assert.equal(actual.ok, false, context);
+      assert.equal(actual.code, expected.code, context);
+    }
+    assert.equal(JSON.stringify(raw), snapshot, `${context} input was mutated`);
+  }
+  assert.ok(accepted > 20 && rejected > 20, `seed=${seed} accepted=${accepted} rejected=${rejected}`);
 });
