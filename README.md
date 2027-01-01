@@ -26,9 +26,9 @@
 
 [让 AI 安装](https://github.com/ChosenEcho/try-together/blob/main/document/install-ai.md)
 
-本轮 Alpha 候选适用于 DeepSeek Harness Web 对话界面，支持 DSH `0.4.1-alpha.1`；正式版本另行确定。
+一起说清 `2.2.2` 仅支持 DSH `0.4.0-rc.2` 的 Web 对话界面。
 
-默认智能体模式（`ptc`）和传统模式（`standard`）都可以直接使用输入框右侧的「澄清」。整理结果只写回草稿，由你检查后发送。
+智能体模式（`ptc`）和传统模式（`standard`）都可以直接使用输入框右侧的「澄清」。整理结果只写回草稿，由你检查后发送。
 
 升级后草稿整理默认沿用会话主模型。要改用共享辅助模型或指定模型，请在「插件 → 一起说清 → 设置」中选择。提问仍使用会话主模型。
 

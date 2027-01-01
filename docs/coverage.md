@@ -24,7 +24,7 @@
 | 八语言与切换 | [资源测试](../tests/i18n.test.mjs) · [构建校验](../scripts/check-i18n.mjs) · [客户端](../tests/client.test.mjs) | 八套界面与元数据键、参数、错误码和产物一致；切换语言更新操作、进度、标签、错误与读屏文案，不翻译题目和答案、不丢手填与进度、不重新请求模型 |
 | 打包与独立加载（L2） | [回归执行器](../tests/regression/run.py) · [包检查](../tests/regression/checks.py) · [入口加载](../tests/regression/entry.mjs) | 干净副本语法、重建产物逐字节一致、基线自检、模拟 Node 用例、实际 `npm pack`（兼容 npm 11 单项数组与 npm 12 按包名索引的单项对象，只接受唯一记录且核对真实包身份、版本、文件名）、SHA-512 完整性、安全解包、包内文件与八语言资源、安装包入口注册命令插槽、接口和原生偏好行 |
 | 原生任务与选模异常 | [整理](../tests/rewrite.test.mjs) | 模拟宿主设置、选模、目录和 `prepareCall`，核对标识精确匹配、指定模型未列出、服务缺失、等待期间改设置、取消和异常结束。宿主目录策略由隔离联测验证 |
-| 会话模式入口 | [输入框](../tests/composer.test.mjs)、[模型路由](../tests/rewrite.test.mjs) | 无模式选择器时仍可更新和恢复草稿，不自动发送。模拟模型服务核对调用不读取预设，在隔离宿主另验默认 `ptc` 与显式 `standard`。 |
+| 会话模式入口 | [输入框](../tests/composer.test.mjs)、[模型路由](../tests/rewrite.test.mjs) | 无模式选择器时仍可更新和恢复草稿，不自动发送。模拟模型服务核对调用不读取预设，在隔离宿主另验`ptc` 与 `standard`。 |
 | 八语言任务设置 | [资源测试](../tests/i18n.test.mjs) · [构建校验](../scripts/check-i18n.mjs) | 八套语言的标题和非敏感说明、宿主任务名、实际注册行与可打包资源 |
 
 ## 不覆盖或需产品体验（L3/L4）

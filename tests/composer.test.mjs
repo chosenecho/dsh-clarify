@@ -464,7 +464,7 @@ function keyboardComposer() {
   const card = { querySelector: s => s === '[data-composer-input]' ? editor : null };
   c.root = { closest: s => s === '[data-composer-card]' ? card : null, contains: el => el === c.root };
   delete c.sandbox.window; // Keep inline rendering while exercising the document listener.
-  c.sandbox.MutationObserver = class { observe() {} disconnect() {} };
+  c.sandbox.MutationObserver = class { observe() {} takeRecords() { return []; } disconnect() {} };
   c.sandbox.document = Object.assign(doc, {
     activeElement: c.root, hasFocus: () => true, querySelector: () => null,
     querySelectorAll: s => (c.modal && s.includes('[aria-modal="true"]')) || (c.menu && s.includes('[role="menu"]'))
@@ -614,15 +614,22 @@ function wideActivity(c) {
   let busy = false, notify;
   const slot = '[data-slot="conversation.input.activity"]';
   const target = { closest: selector => selector === slot ? {} : null };
-  const card = { querySelector: selector => selector === slot + ' [aria-busy="true"]' && busy ? target : null };
+  const card = {
+    querySelector: selector => selector === slot + ' [aria-busy="true"]' && busy ? target : null,
+    querySelectorAll: () => busy ? [target] : [],
+  };
   c.root = { closest: selector => selector === '[data-composer-card]' ? card : null };
   c.sandbox.MutationObserver = class {
     constructor(callback) { notify = callback; }
     observe(node, options) {
       assert.equal(node, card);
       assert.ok(options.attributeFilter.includes('aria-busy'));
+      assert.ok(options.attributeFilter.includes('data-slot'));
+      assert.equal(options.attributeOldValue, true);
+      assert.equal(options.subtree, true);
       assert.equal(options.childList, true);
     }
+    takeRecords() { return []; }
     disconnect() {}
   };
   return (next, publish = true) => {
@@ -631,6 +638,149 @@ function wideActivity(c) {
     if (publish) notify([{ target, attributeName: 'aria-busy', oldValue }]);
   };
 }
+
+// Deliver both mutations together, or leave them queued until an action drains
+// them. A removed element no longer knows its former parent at delivery time.
+function activityPulse(c) {
+  const slot = '[data-slot="conversation.input.activity"]';
+  const busy = '[aria-busy="true"]';
+  let notify, records = [];
+  function element(selectors = [], children = []) {
+    const result = {
+      matches: selector => selectors.includes(selector),
+      closest(selector) { return this.matches(selector) ? this : null; },
+      querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; },
+      querySelectorAll(selector) {
+        return children.flatMap(child => [...(child.matches(selector) ? [child] : []), ...child.querySelectorAll(selector)]);
+      },
+      contains(node) { return node === this || children.some(child => child.contains(node)); },
+    };
+    for (const child of children) child.parentElement = result;
+    return result;
+  }
+  const card = element(), activity = element([slot]);
+  activity.parentElement = card;
+  c.root = { closest: selector => selector === '[data-composer-card]' ? card : null };
+  c.sandbox.MutationObserver = class {
+    constructor(callback) { notify = callback; }
+    observe(node) { assert.equal(node, card); }
+    takeRecords() { return records.splice(0); }
+    disconnect() {}
+  };
+  return (shape = 'leaf', deliver = true) => {
+    const leaf = element(['idle', 'reset', 'renamed', 'idle-entry'].includes(shape) ? [] : [busy]);
+    const target = ['outside', 'slot', 'wrapper'].includes(shape) ? card : activity;
+    let node = leaf;
+    if (shape === 'subtree' || shape === 'reset') node = element([], [leaf]);
+    if (shape === 'slot' || shape === 'wrapper') node = element([slot], [leaf]);
+    if (shape === 'wrapper') node = element([], [node]);
+    if (shape === 'renamed' || shape === 'idle-entry') {
+      const host = element([], [leaf]);
+      host.parentElement = card;
+      if (shape === 'idle-entry') records.push({ type: 'attributes', target: leaf, attributeName: 'aria-busy', oldValue: 'true' });
+      records.push({ type: 'attributes', target: host, attributeName: 'data-slot', oldValue: 'buttons' });
+      records.push({ type: 'attributes', target: host, attributeName: 'data-slot', oldValue: 'conversation.input.activity' });
+      if (shape === 'renamed') records.push({ type: 'attributes', target: leaf, attributeName: 'aria-busy', oldValue: 'true' });
+      if (deliver) notify(records.splice(0));
+      return;
+    }
+    if (shape === 'nested' || shape === 'parent-first') {
+      const box = element();
+      const add = (parent, child) => ({ type: 'childList', target: parent, addedNodes: [child], removedNodes: [] });
+      const remove = (parent, child) => ({ type: 'childList', target: parent, addedNodes: [], removedNodes: [child] });
+      const teardown = [remove(box, leaf), remove(activity, box)];
+      records.push(add(activity, box), add(box, leaf), ...(shape === 'nested' ? teardown : teardown.reverse()));
+      if (deliver) notify(records.splice(0));
+      return;
+    }
+    records.push({ type: 'childList', target, addedNodes: [node], removedNodes: [] });
+    if (shape === 'reset') records.push({ type: 'attributes', target: leaf, attributeName: 'aria-busy', oldValue: 'true' });
+    records.push({ type: 'childList', target, addedNodes: [], removedNodes: [node] });
+    if (shape === 'moved') {
+      leaf.parentElement = card;
+      records.push({ type: 'childList', target: card, addedNodes: [leaf], removedNodes: [] });
+      records.push({ type: 'attributes', target: leaf, attributeName: 'aria-busy', oldValue: 'false' });
+    }
+    if (deliver) notify(records.splice(0));
+  };
+}
+
+test('short busy activity retires a pending rewrite even after its nodes disappear', async () => {
+  for (const shape of ['leaf', 'subtree', 'slot', 'wrapper', 'reset', 'nested', 'parent-first', 'renamed']) {
+    for (const delivered of [true, false]) {
+      const c = composer();
+      const pulse = activityPulse(c);
+      const original = c.reply;
+      let resolve;
+      c.reply = n => n === 1 ? original(n) : new Promise(done => { resolve = done; });
+      await c.answer();
+      pulse(shape, delivered);
+      if (delivered) assert.equal(c.calls[1].signal.aborted, true, shape);
+      resolve(clear);
+      await tick();
+      assert.equal(c.input.draft, '听写定稿', shape);
+      assert.deepEqual(c.writes, []);
+      assert.equal(c.get('popover'), undefined);
+      assert.equal(c.get('link'), undefined);
+      assert.equal(c.get('btn').props.disabled, false);
+      assert.deepEqual(c.sends, []);
+      c.leave();
+    }
+  }
+});
+
+test('short activity also cancels stale submit, restore and copy before observer delivery', async () => {
+  for (const phase of ['open', 'done', 'copy']) {
+    for (const delivered of [true, false]) {
+      const c = composer();
+      const pulse = activityPulse(c);
+      if (phase === 'copy') delete c.actions.insertText;
+      if (phase === 'open') {
+        c.get('btn').props.onClick();
+        await tick();
+        c.get('choice').props.onChange();
+      } else await c.answer();
+      const click = c.get(phase === 'done' ? 'link' : 'primary').props.onClick;
+      const before = [c.input.draft, c.input.draftRev, c.calls.length, c.writes.length];
+      pulse('subtree', delivered);
+      await click();
+      await tick();
+      assert.deepEqual([c.input.draft, c.input.draftRev, c.calls.length, c.writes.length], before);
+      assert.deepEqual(c.copies, []);
+      assert.deepEqual(c.sends, []);
+      assert.equal(c.get('link'), undefined);
+      assert.equal(c.get('popover'), undefined);
+      c.leave();
+    }
+  }
+});
+
+test('idle activity updates and ordinary busy toolbar buttons preserve rewrite and restore', async () => {
+  const c = composer();
+  const pulse = activityPulse(c);
+  const reply = c.reply;
+  let resolve;
+  c.reply = n => n === 1 ? reply(n) : new Promise(done => { resolve = done; });
+  await c.answer();
+  pulse('idle-entry');
+  pulse('moved');
+  pulse('idle');
+  pulse('outside');
+  assert.equal(c.calls[1].signal.aborted, false);
+  resolve(clear);
+  await tick();
+  assert.equal(c.input.draft, '生成网页');
+  const restore = c.get('link').props.onClick;
+  pulse('idle-entry', false);
+  pulse('moved', false);
+  pulse('idle', false);
+  pulse('outside', false);
+  restore();
+  assert.equal(c.input.draft, '听写定稿');
+  assert.equal(c.writes.length, 2);
+  assert.deepEqual(c.sends, []);
+  c.leave();
+});
 
 test('wide activity blocks stale clicks, aborts analysis and never queues a restart', async () => {
   const c = composer();

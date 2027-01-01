@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.2.2](https://github.com/ChosenEcho/dsh-clarify/compare/v2.2.1...v2.2.2) - 2027-01-01 · 一起说清 / Clarify Together
+
+- 本版仅支持 DSH `0.4.0-rc.2`。开发期间曾针对 `0.4.1-alpha.1` 核对会话模式，保留模式隔离测试。
+- This release supports only DSH `0.4.0-rc.2`. A brief takeover of the composer now cancels pending clarifications and invalidates earlier draft updates and restores.
+
+- 修复输入框的活动区短暂接管后，旧问答、整理或恢复仍可能改写草稿的问题。活动结束后可以重新发起澄清。
+
 ## [2.2.1](https://github.com/ChosenEcho/dsh-clarify/compare/v2.2.0...v2.2.1) - 2026-12-29 · 一起说清 / Clarify Together
 
 - 新增对 DSH `0.4.0-rc.2` 的支持，继续支持 `0.4.0-rc.1`。

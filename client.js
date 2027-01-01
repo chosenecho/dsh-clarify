@@ -666,11 +666,66 @@ window.__ModuleLoader__.load({
       return { draft, doc, start, end: start + draft.length, structure, draftRev: input.draftRev };
     }
 
-    const ACTIVITY = '[data-slot="conversation.input.activity"]';
-    const BUSY_ACTIVITY = ACTIVITY + ' [aria-busy="true"]';
+    const ACTIVITY_SLOT = 'conversation.input.activity';
+    const ACTIVITY = '[data-slot="' + ACTIVITY_SLOT + '"]';
+    const BUSY = '[aria-busy="true"]';
+    const BUSY_ACTIVITY = ACTIVITY + ' ' + BUSY;
 
     function blocked(root, card) {
       return root?.closest('[hidden]') || card?.querySelector(BUSY_ACTIVITY);
+    }
+
+    const pendingActivity = new WeakMap();
+
+    // A click or a resolved request can run before the observer callback.
+    // Drain only at action boundaries, never while rendering a component.
+    function interruptedBeforeAction(sessionId) {
+      const root = views.get(sessionId)?.root.current;
+      return pendingActivity.get(root)?.() ?? false;
+    }
+
+    // Inspect prior states without changing the live DOM. A later move can
+    // separate a busy leaf from its slot, or put an idle leaf in a toolbar
+    // where it only becomes busy after leaving the slot.
+    function previouslyBusy(records, card) {
+      if (!records.some(r => r.removedNodes?.length ||
+          (r.attributeName === 'aria-busy' && r.oldValue === 'true') ||
+          (r.attributeName === 'data-slot' && r.oldValue === ACTIVITY_SLOT))) return false;
+      const busy = new Set(card.querySelectorAll(BUSY));
+      const parents = new Map();
+      const slots = new Map();
+      // Removed branches may no longer be reachable from the card.
+      for (const record of records) {
+        for (const node of record.removedNodes ?? []) {
+          if (node.matches?.(BUSY)) busy.add(node);
+          for (const child of node.querySelectorAll?.(BUSY) ?? []) busy.add(child);
+        }
+      }
+      const parent = node => parents.has(node) ? parents.get(node) : node.parentElement;
+      function inSlot(node) {
+        let activity = false;
+        for (let p = parent(node); p; p = parent(p)) {
+          if (p === card) return activity;
+          activity ||= slots.get(p) ?? p.matches(ACTIVITY);
+        }
+        return false;
+      }
+      for (let i = records.length - 1; i >= 0; i--) {
+        const { type, attributeName, oldValue, target, addedNodes, removedNodes } = records[i];
+        if (type === 'childList') {
+          for (const node of addedNodes) parents.set(node, null);
+          for (const node of removedNodes) parents.set(node, target);
+          if (!removedNodes.length) continue;
+        } else if (attributeName === 'aria-busy') {
+          if (oldValue !== 'true') { busy.delete(target); continue; }
+          busy.add(target);
+        } else if (attributeName === 'data-slot') {
+          slots.set(target, oldValue === ACTIVITY_SLOT);
+          if (oldValue !== ACTIVITY_SLOT) continue;
+        } else continue;
+        for (const node of busy) if (inSlot(node)) return true;
+      }
+      return false;
     }
 
     // The activity can keep its normal width while busy. Observe only this
@@ -678,9 +733,9 @@ window.__ModuleLoader__.load({
     function watchComposer(root, sessionId, refresh) {
       const card = root?.closest('[data-composer-card]');
       if (!card) return;
-      const observer = new MutationObserver(records => {
+      function check(records) {
         let relevant = false;
-        let interrupted = false;
+        let interrupted = previouslyBusy(records, card);
         for (const record of records) {
           const { target, attributeName, oldValue } = record;
           if (attributeName === 'hidden' && target.contains(root)) {
@@ -688,23 +743,30 @@ window.__ModuleLoader__.load({
             interrupted ||= oldValue === null;
           } else if (attributeName === 'aria-busy' && target.closest(ACTIVITY)) {
             relevant = true;
-            // A complete busy interval may be batched into a single callback.
-            interrupted ||= oldValue === 'true';
+          } else if (attributeName === 'data-slot') {
+            relevant ||= oldValue === ACTIVITY_SLOT || target.matches(ACTIVITY);
           } else if (record.type === 'childList') {
-            relevant ||= !!target.closest(ACTIVITY) || Array.from(record.addedNodes).some(
+            relevant ||= !!target.closest(ACTIVITY) || [...record.addedNodes, ...record.removedNodes].some(
               node => node.matches?.(ACTIVITY) || node.querySelector?.(ACTIVITY));
           } else if (target.matches('[data-composer-input]')) {
             relevant = true;
           }
         }
-        if (!relevant) return;
-        if (interrupted || blocked(root, card)) cancelSession(sessionId);
+        if (!relevant && !interrupted) return false;
+        interrupted ||= !!blocked(root, card);
+        if (interrupted) cancelSession(sessionId);
         refresh(v => v + 1);
-      });
+        return interrupted;
+      }
+      const observer = new MutationObserver(check);
       observer.observe(card, { subtree: true, childList: true, attributes: true, attributeOldValue: true,
-        attributeFilter: ['hidden', 'aria-busy', 'contenteditable', 'data-composer-composing'] });
+        attributeFilter: ['hidden', 'aria-busy', 'data-slot', 'contenteditable', 'data-composer-composing'] });
+      pendingActivity.set(root, () => check(observer.takeRecords()));
       refresh(v => v + 1);
-      return () => observer.disconnect();
+      return () => {
+        pendingActivity.delete(root);
+        observer.disconnect();
+      };
     }
 
     function snapshot(view) {
@@ -830,6 +892,7 @@ window.__ModuleLoader__.load({
     }
 
     async function copySuggestion(sessionId) {
+      if (interruptedBeforeAction(sessionId)) return;
       const current = stateFor(sessionId);
       if (current.phase !== 'copy' || !matches(views.get(sessionId), current.range)) return cancelSession(sessionId);
       try {
@@ -844,6 +907,7 @@ window.__ModuleLoader__.load({
     }
 
     async function analyze(sessionId) {
+      if (interruptedBeforeAction(sessionId)) return;
       const current = stateFor(sessionId);
       if (!['idle', 'done'].includes(current.phase)) return;
       const view = views.get(sessionId);
@@ -861,7 +925,7 @@ window.__ModuleLoader__.load({
       setState(sessionId, Object.assign(fresh(), { phase: 'analyzing', draft, range }));
       try {
         const res = await postJson({ sessionId, draft }, controller.signal);
-        if (serial !== serials.get(sessionId)) return;
+        if (serial !== serials.get(sessionId) || interruptedBeforeAction(sessionId)) return;
         controllers.delete(sessionId);
         if (!matches(views.get(sessionId), range)) return cancelSession(sessionId);
         if (res.ok === true && res.kind === 'enough') {
@@ -941,6 +1005,7 @@ window.__ModuleLoader__.load({
     }
 
     async function submitAnswers(sessionId) {
+      if (interruptedBeforeAction(sessionId)) return;
       const current = stateFor(sessionId);
       if (current.phase !== 'open' || current.questions.length === 0) return;
       const view = views.get(sessionId);
@@ -966,7 +1031,7 @@ window.__ModuleLoader__.load({
       setState(sessionId, { phase: 'generating', error: null, notice: null });
       try {
         const res = await postJson({ sessionId, draft: current.draft, answers }, controller.signal);
-        if (serial !== serials.get(sessionId)) return;
+        if (serial !== serials.get(sessionId) || interruptedBeforeAction(sessionId)) return;
         controllers.delete(sessionId);
         if (res.ok === true && res.kind === 'clear' && typeof res.text === 'string' && res.text.trim() !== '') {
           applyResult(sessionId, current.draft, res.text);
@@ -993,6 +1058,7 @@ window.__ModuleLoader__.load({
     }
 
     function revert(sessionId) {
+      if (interruptedBeforeAction(sessionId)) return;
       const current = stateFor(sessionId);
       if (current.phase !== 'done') return;
       const view = views.get(sessionId);

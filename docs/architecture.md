@@ -2,9 +2,9 @@
 
 ## DSH 接入
 
-- `package.json` 的 `engines.dsh` 精确声明 `0.4.1-alpha.1`，供本轮 Alpha 候选核对；正式版本另行确定。独立回归执行器从 `npm pack --json` 的单条数组或 npm 12 的包名映射取制品，核对压缩包 SHA-512、内部文件及已安装入口。通过 `cordis.patch.yml` 加载 `dsh-clarify-together` 及偏好行。`index.js` 要求 `llm` 和 `webServer`，在插件激活时调用 `AuxiliaryModel.bindSlot` 注册任务。缺少辅助服务或有效偏好行时仍可分析，停止整理并保留答案。
+- `package.json` 的 `engines.dsh` 精确声明 `0.4.0-rc.2`，仅支持此版本。独立回归执行器从 `npm pack --json` 的单条数组或 npm 12 的包名映射取制品，核对压缩包 SHA-512、内部文件及已安装入口。通过 `cordis.patch.yml` 加载 `dsh-clarify-together` 及偏好行。`index.js` 要求 `llm` 和 `webServer`，在插件激活时调用 `AuxiliaryModel.bindSlot` 注册任务。缺少辅助服务或有效偏好行时仍可分析，停止整理并保留答案。
 - Web 客户端在 `conversation.input.right` 注册 `dsh-clarify-together-button`，从宿主取得会话、草稿和操作接口。源码为 `src/client.js`，构建将 `src/i18n/` 内联到根目录 `client.js`。`locale/` 单独提供插件名称和描述。
-- **会话模式独立。** 宿主负责选择会话模式。澄清沿用 `conversation.input.right` 输入框入口，通过辅助模型服务处理草稿。插件不读取或改写预设，也不依赖会话工具列表。默认 `ptc` 与显式 `standard` 使用同一流程。
+- **会话模式独立。** 宿主负责选择会话模式。澄清沿用 `conversation.input.right` 输入框入口，通过辅助模型服务处理草稿。插件不读取或改写预设，也不依赖会话工具列表。`ptc` 与 `standard` 使用同一流程。
 
 ## 两次操作共用一个接口
 
@@ -19,7 +19,7 @@
 
 ### 草稿整理接入
 
-在 DSH `0.4.1-alpha.1` 上核对 `@deepseek-ai/dsh-auxiliary-model` 的 `AuxiliaryModel.bindSlot`：默认 `bundle` 归属提供插件的 Loader 行。仅声明 `together-clarify-rewrite`（草稿整理），任务名用八语言对象（`en` 必有，`pt` 为巴西葡萄牙语）。在 `cordis.patch.yml` 配套注册 `@deepseek-ai/dsh-auxiliary-model/slot`，行 ID 为 `auxiliary-model-together-clarify-rewrite`。任务默认值写作 `primary`、`lowest`，限定的原生提示放在任务名与说明里；不使用专用于对话历史的宿主提示，因为它写有会发给其他提供方的文案，不等于本任务的范围。仅使用宿主设置，不写配置或保存选择，不为任务加第二输入框。任务随插件注册，不新建或切换 Agent 预设。
+在 DSH `0.4.0-rc.2` 上核对 `@deepseek-ai/dsh-auxiliary-model` 的 `AuxiliaryModel.bindSlot`：默认 `bundle` 归属提供插件的 Loader 行。仅声明 `together-clarify-rewrite`（草稿整理），任务名用八语言对象（`en` 必有，`pt` 为巴西葡萄牙语）。在 `cordis.patch.yml` 配套注册 `@deepseek-ai/dsh-auxiliary-model/slot`，行 ID 为 `auxiliary-model-together-clarify-rewrite`。任务默认值写作 `primary`、`lowest`，限定的原生提示放在任务名与说明里；不使用专用于对话历史的宿主提示，因为它写有会发给其他提供方的文案，不等于本任务的范围。仅使用宿主设置，不写配置或保存选择，不为任务加第二输入框。任务随插件注册，不新建或切换 Agent 预设。
 
 1. **先区分请求。** 分析与唯一一次格式修复沿用原主模型。只有 `answers` 通过校验的整理分支解析任务，不把主模型的推理等级直接复制给其他模型。
 2. **发送前确认真实设置。** 在选模前后和派发前核对 `ctx.get('auxiliaryModel')` 与 `settings.describe({redactSecrets:true})` 返回的唯一活动任务行。有效行的 `value` 为空对象时沿用声明默认值。缺行、停用、服务不可读、设置无效或等待期间发生变化都停止。跟随共享模型时一并检查全局选择。由宿主判断自动候选是否全部未列出，只有此时才允许自动选择主模型。目录报错不改投。
@@ -34,7 +34,11 @@
 
 ## 编辑范围与写回
 
-以 DSH `0.4.1-alpha.1` 为核对基准。右侧槽位提供 `useInput` 与 `inputActions`。草稿投影 `draft` 展开原生引用，`occurrences` 不含引文。浏览器只读同一 `[data-composer-card]` 内的 `[data-composer-input]`。按编辑器探测坐标把文件芯片和引文各计为一个 UTF-16 单元，忽略预览子树。纯文本按段落与换行还原。无法识别编辑器或不匹配时停止。活动区展开时普通控件祖先带有 `hidden`。宽窗下活动区可保持收起，因此同时检查同卡 `[data-slot="conversation.input.activity"] [aria-busy="true"]`。MutationObserver 监视属性和活动节点挂载，在接管时立即取消，结束后只恢复可用性。每次操作同步复核，避免观察器尚未执行时误写。
+在同一输入卡内按一批 DOM 变更判断是否出现过接管。除持续的忙碌状态外，还要检查活动区中新增或移除的节点及其子树，以及整体挂载后立即移除的活动区。提交答案、处理异步结果、恢复或复制之前，先处理观察器尚未投递的记录。普通控件和澄清按钮自身的忙碌标记不构成接管。
+
+同批拆卸子节点与父容器时，投递后的页面已经丢失先前的归属关系。只在这批记录内，从当前节点的父级和忙碌状态逆序还原被移除的父子关系、活动槽和忙碌标记，不写回 DOM。忙碌和属于本卡活动区必须同时成立。空闲节点离开活动区后才变忙，不撤销本轮。
+
+以 DSH `0.4.0-rc.2` 为核对基准。右侧槽位提供 `useInput` 与 `inputActions`。草稿投影 `draft` 展开原生引用，`occurrences` 不含引文。浏览器只读同一 `[data-composer-card]` 内的 `[data-composer-input]`。按编辑器探测坐标把文件芯片和引文各计为一个 UTF-16 单元，忽略预览子树。纯文本按段落与换行还原。无法识别编辑器或不匹配时停止。活动区展开时普通控件祖先带有 `hidden`。宽窗下活动区可保持收起，因此同时检查同卡 `[data-slot="conversation.input.activity"] [aria-busy="true"]`。MutationObserver 监视属性和活动节点挂载，在接管时立即取消，结束后只恢复可用性。每次操作同步复核，避免观察器尚未执行时误写。
 
 - 仅发送可编辑文字。引用前后只有一处非空请求时，保留分隔空白，使用 `insertText(text, { start, end, draftRev })` 原位替换。引用分隔多段请求时只提供复制，避免非原子多次写入。`setDraft` 会移除原生结构，禁止用来兜底。
 - 开始、提交、应用和恢复时检查会话动作、可编辑阶段、范围、附件顺序、引用身份和版本。用 `captureInsertion()` 复核实时版本。宿主拒写或抛错时保留原稿，仍有效的建议可复制。剪贴板不可用时显示可手动复制的文本。
