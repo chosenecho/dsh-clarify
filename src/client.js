@@ -450,7 +450,6 @@ window.__ModuleLoader__.load({
       range.actions = view.actions;
       if (!matches(view, range)) return;
       const { draft } = range;
-      if (draft.trimStart().startsWith('/')) return closeWithNotice(sessionId, errorNotice('err_COMMAND'));
       if (Array.from(draft).length > 8000) return closeWithNotice(sessionId, errorNotice('err_TOO_LONG'));
       abortController(sessionId);
       const controller = new AbortController();
@@ -798,9 +797,7 @@ window.__ModuleLoader__.load({
           ? t('annGenerating')
           : dialogOpen
             ? t('popoverTitle')
-            : input?.phase === 'claimed'
-              ? t('err_COMMAND')
-              : empty
+            : empty
               ? t('needDraft')
               : t('buttonTitle');
       const position = { n: state.step + 1, total: state.questions.length };

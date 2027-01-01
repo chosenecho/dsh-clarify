@@ -86,7 +86,6 @@ window.__ModuleLoader__.load({
         "err_EMPTY": "请先输入请求文字。",
         "err_TOO_LONG": "草稿太长了（最多 8000 字），请分段后再试。",
         "err_TOO_LONG_OUTPUT": "生成结果比草稿和回答长太多，已放弃，原稿未改动。",
-        "err_COMMAND": "斜杠命令不会被改动，请先去掉命令前缀再澄清。",
         "err_BAD_BODY": "请求格式不对，原稿未改动。",
         "err_BAD_REQUEST": "请求缺少必要信息，原稿未改动。",
         "err_NO_ANSWER": "至少回答一个问题，或者取消。",
@@ -144,7 +143,6 @@ window.__ModuleLoader__.load({
         "err_EMPTY": "Write something first.",
         "err_TOO_LONG": "The draft is too long (8000 characters max). Split it and try again.",
         "err_TOO_LONG_OUTPUT": "The result grew far beyond the draft and answers, so it was discarded. Your draft is untouched.",
-        "err_COMMAND": "Slash commands are not changed. Remove the command prefix first.",
         "err_BAD_BODY": "The request was malformed. Your draft is untouched.",
         "err_BAD_REQUEST": "The request is missing something. Your draft is untouched.",
         "err_NO_ANSWER": "Answer at least one question, or cancel.",
@@ -202,7 +200,6 @@ window.__ModuleLoader__.load({
         "err_EMPTY": "下書きを入力してください。",
         "err_TOO_LONG": "下書きが長すぎます。8000文字以内に分けてお試しください。",
         "err_TOO_LONG_OUTPUT": "生成結果が長すぎるため破棄しました。下書きは変更されていません。",
-        "err_COMMAND": "スラッシュコマンドは対象外です。先頭のコマンドを削除してください。",
         "err_BAD_BODY": "リクエストの形式が正しくありません。下書きは変更されていません。",
         "err_BAD_REQUEST": "リクエストに必要な情報が不足しています。下書きは変更されていません。",
         "err_NO_ANSWER": "少なくとも1問に回答するか、キャンセルしてください。",
@@ -260,7 +257,6 @@ window.__ModuleLoader__.load({
         "err_EMPTY": "Escribe algo primero.",
         "err_TOO_LONG": "El borrador es demasiado largo. Divídelo en partes de hasta 8000 caracteres.",
         "err_TOO_LONG_OUTPUT": "El resultado era demasiado largo y se ha descartado. El borrador sigue igual.",
-        "err_COMMAND": "Quita el comando que empieza por «/» antes de continuar.",
         "err_BAD_BODY": "El formato de la solicitud no es válido. El borrador sigue igual.",
         "err_BAD_REQUEST": "Faltan datos en la solicitud. El borrador sigue igual.",
         "err_NO_ANSWER": "Responde al menos a una pregunta o cancela.",
@@ -318,7 +314,6 @@ window.__ModuleLoader__.load({
         "err_EMPTY": "Rédigez d’abord un brouillon.",
         "err_TOO_LONG": "Le brouillon est trop long. Divisez-le en parties de 8 000 caractères maximum.",
         "err_TOO_LONG_OUTPUT": "Le résultat était trop long et a été écarté. Le brouillon reste inchangé.",
-        "err_COMMAND": "Retirez la commande commençant par « / » avant de continuer.",
         "err_BAD_BODY": "Le format de la requête est incorrect. Le brouillon reste inchangé.",
         "err_BAD_REQUEST": "Il manque des informations dans la requête. Le brouillon reste inchangé.",
         "err_NO_ANSWER": "Répondez à au moins une question ou annulez.",
@@ -376,7 +371,6 @@ window.__ModuleLoader__.load({
         "err_EMPTY": "Schreib zuerst einen Entwurf.",
         "err_TOO_LONG": "Der Entwurf ist zu lang. Teile ihn in Abschnitte mit höchstens 8.000 Zeichen auf.",
         "err_TOO_LONG_OUTPUT": "Das Ergebnis war zu lang und wurde verworfen. Der Entwurf bleibt unverändert.",
-        "err_COMMAND": "Entferne zuerst den Befehl, der mit „/“ beginnt.",
         "err_BAD_BODY": "Die Anfrage hat ein ungültiges Format. Der Entwurf bleibt unverändert.",
         "err_BAD_REQUEST": "In der Anfrage fehlen Angaben. Der Entwurf bleibt unverändert.",
         "err_NO_ANSWER": "Beantworte mindestens eine Frage oder brich ab.",
@@ -434,7 +428,6 @@ window.__ModuleLoader__.load({
         "err_EMPTY": "Сначала введите текст.",
         "err_TOO_LONG": "Слишком длинный черновик. Разделите его на части до 8000 символов.",
         "err_TOO_LONG_OUTPUT": "Результат слишком длинный, поэтому он отклонён. Черновик не изменён.",
-        "err_COMMAND": "Сначала удалите команду, начинающуюся с «/».",
         "err_BAD_BODY": "Неверный формат запроса. Черновик не изменён.",
         "err_BAD_REQUEST": "В запросе не хватает данных. Черновик не изменён.",
         "err_NO_ANSWER": "Ответьте хотя бы на один вопрос или отмените операцию.",
@@ -492,7 +485,6 @@ window.__ModuleLoader__.load({
         "err_EMPTY": "Escreva algo primeiro.",
         "err_TOO_LONG": "O rascunho é muito longo. Divida-o em partes de até 8.000 caracteres.",
         "err_TOO_LONG_OUTPUT": "O resultado ficou longo demais e foi descartado. O rascunho não mudou.",
-        "err_COMMAND": "Remova o comando que começa com “/” antes de continuar.",
         "err_BAD_BODY": "Formato de solicitação inválido. O rascunho não mudou.",
         "err_BAD_REQUEST": "Faltam dados na solicitação. O rascunho não mudou.",
         "err_NO_ANSWER": "Responda a pelo menos uma pergunta ou cancele.",
@@ -916,7 +908,6 @@ window.__ModuleLoader__.load({
       range.actions = view.actions;
       if (!matches(view, range)) return;
       const { draft } = range;
-      if (draft.trimStart().startsWith('/')) return closeWithNotice(sessionId, errorNotice('err_COMMAND'));
       if (Array.from(draft).length > 8000) return closeWithNotice(sessionId, errorNotice('err_TOO_LONG'));
       abortController(sessionId);
       const controller = new AbortController();
@@ -1264,9 +1255,7 @@ window.__ModuleLoader__.load({
           ? t('annGenerating')
           : dialogOpen
             ? t('popoverTitle')
-            : input?.phase === 'claimed'
-              ? t('err_COMMAND')
-              : empty
+            : empty
               ? t('needDraft')
               : t('buttonTitle');
       const position = { n: state.step + 1, total: state.questions.length };

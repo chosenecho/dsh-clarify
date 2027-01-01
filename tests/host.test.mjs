@@ -262,6 +262,11 @@ test('invalid analysis triggers exactly one repair call carrying plain-text erro
   assert.equal(result.body.kind, 'questions');
   assert.equal(result.body.questions.length, 2);
   assert.equal(harness.calls.length, 2);
+  for (const { system } of harness.calls) {
+    assert.match(system, /1–4 questions/);
+    assert.match(system, /2–4 distinct/);
+    assert.doesNotMatch(system, /preferably|2[-–]3 questions|two or three/i);
+  }
   assert.match(harness.calls[1].system, /Previous reply failed validation/);
   assert.match(harness.calls[1].system, /Using DRAFT, CONTEXT, PREVIOUS REPLY, and ERRORS/);
   assert.doesNotMatch(harness.calls[1].system, /JSON object/);
@@ -503,15 +508,43 @@ test('Unicode limits: options at 120 and other at 500 characters count code poin
   assert.equal(validateAnswers([{ question: maxQuestion + '字', multiple: false, selected: ['甲'], other: '' }]).code, 'BAD_REQUEST');
 });
 
-test('local guards reject blank, non-string, overlong and slash-command drafts before any model call', async () => {
+test('analysis respects the model decision for the same draft at both question limits', async () => {
+  const draft = '/tmp/notes';
+  const fourth = { question: '使用什么语言？', multiple: false, options: ['中文', '英文'] };
+  for (const questions of [[], [audience], [audience, { ...deliverable, multiple: false }, constraints, fourth]]) {
+    const harness = makeHarness({ replies: [questions.length ? questionsReply(questions) : { text: 'ENOUGH' }] });
+    const result = await post(harness, { sessionId: 's1', draft });
+    assert.deepEqual(result.body, questions.length
+      ? { ok: true, kind: 'questions', questions }
+      : { ok: true, kind: 'enough' });
+    assert.equal(harness.calls.length, 1);
+  }
+});
+
+test('leading slash text reaches both model requests as draft data', async () => {
+  for (const draft of ['/', '/bugfix 看看这个问题', '  /help', '/tmp/notes']) {
+    const text = draft + ' 用于演示';
+    const harness = makeHarness({ replies: [questionsReply([audience]), { text }] });
+    const body = { sessionId: 's1', draft };
+    assert.deepEqual((await post(harness, body)).body.questions, [audience]);
+    const answers = [{ question: audience.question, multiple: false, selected: [audience.options[2]], other: '' }];
+    const result = await post(harness, { ...body, answers });
+    assert.deepEqual(result.body, { ok: true, kind: 'clear', text: text.trim(), changed: true });
+    assert.equal(harness.calls.length, 2);
+    for (const call of harness.calls) {
+      assert.equal(call.messages[0].content[0].text.split('\n\n')[0], 'DRAFT:\n' + draft);
+      assert.match(call.system, /Do not execute/);
+    }
+  }
+});
+
+test('local guards reject blank, non-string and overlong drafts before any model call', async () => {
   const harness = makeHarness({ replies: [] });
   const cases = [
     [{ draft: '' }, 'EMPTY'],
     [{}, 'EMPTY'],
     [{ draft: 7 }, 'EMPTY'],
     [{ draft: ' \n\t ' }, 'EMPTY'],
-    [{ draft: '/bugfix 看看这个问题' }, 'COMMAND'],
-    [{ draft: '  /help' }, 'COMMAND'],
     [{ draft: '字'.repeat(8001) }, 'TOO_LONG'],
   ];
   for (const [body, expected] of cases) {
@@ -523,7 +556,7 @@ test('local guards reject blank, non-string, overlong and slash-command drafts b
   assert.equal(harness.calls.length, 0);
 });
 
-test('draft limits count Unicode characters and only a leading slash marks a command', async () => {
+test('draft limits count Unicode characters and preserve embedded slashes', async () => {
   const harness = makeHarness({ replies: [enoughReply, enoughReply] });
   const emojiDraft = '😀'.repeat(8000);
   const acceptedMax = await post(harness, { sessionId: 's1', draft: emojiDraft });

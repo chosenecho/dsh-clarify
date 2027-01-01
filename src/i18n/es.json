@@ -32,7 +32,6 @@
   "err_EMPTY": "Escribe algo primero.",
   "err_TOO_LONG": "El borrador es demasiado largo. Divídelo en partes de hasta 8000 caracteres.",
   "err_TOO_LONG_OUTPUT": "El resultado era demasiado largo y se ha descartado. El borrador sigue igual.",
-  "err_COMMAND": "Quita el comando que empieza por «/» antes de continuar.",
   "err_BAD_BODY": "El formato de la solicitud no es válido. El borrador sigue igual.",
   "err_BAD_REQUEST": "Faltan datos en la solicitud. El borrador sigue igual.",
   "err_NO_ANSWER": "Responde al menos a una pregunta o cancela.",

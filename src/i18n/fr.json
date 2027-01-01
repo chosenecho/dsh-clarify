@@ -32,7 +32,6 @@
   "err_EMPTY": "Rédigez d’abord un brouillon.",
   "err_TOO_LONG": "Le brouillon est trop long. Divisez-le en parties de 8 000 caractères maximum.",
   "err_TOO_LONG_OUTPUT": "Le résultat était trop long et a été écarté. Le brouillon reste inchangé.",
-  "err_COMMAND": "Retirez la commande commençant par « / » avant de continuer.",
   "err_BAD_BODY": "Le format de la requête est incorrect. Le brouillon reste inchangé.",
   "err_BAD_REQUEST": "Il manque des informations dans la requête. Le brouillon reste inchangé.",
   "err_NO_ANSWER": "Répondez à au moins une question ou annulez.",

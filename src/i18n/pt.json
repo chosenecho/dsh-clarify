@@ -32,7 +32,6 @@
   "err_EMPTY": "Escreva algo primeiro.",
   "err_TOO_LONG": "O rascunho é muito longo. Divida-o em partes de até 8.000 caracteres.",
   "err_TOO_LONG_OUTPUT": "O resultado ficou longo demais e foi descartado. O rascunho não mudou.",
-  "err_COMMAND": "Remova o comando que começa com “/” antes de continuar.",
   "err_BAD_BODY": "Formato de solicitação inválido. O rascunho não mudou.",
   "err_BAD_REQUEST": "Faltam dados na solicitação. O rascunho não mudou.",
   "err_NO_ANSWER": "Responda a pelo menos uma pergunta ou cancele.",

@@ -32,7 +32,6 @@
   "err_EMPTY": "Schreib zuerst einen Entwurf.",
   "err_TOO_LONG": "Der Entwurf ist zu lang. Teile ihn in Abschnitte mit höchstens 8.000 Zeichen auf.",
   "err_TOO_LONG_OUTPUT": "Das Ergebnis war zu lang und wurde verworfen. Der Entwurf bleibt unverändert.",
-  "err_COMMAND": "Entferne zuerst den Befehl, der mit „/“ beginnt.",
   "err_BAD_BODY": "Die Anfrage hat ein ungültiges Format. Der Entwurf bleibt unverändert.",
   "err_BAD_REQUEST": "In der Anfrage fehlen Angaben. Der Entwurf bleibt unverändert.",
   "err_NO_ANSWER": "Beantworte mindestens eine Frage oder brich ab.",

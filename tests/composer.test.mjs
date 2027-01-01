@@ -401,9 +401,24 @@ test('blank, attachment-only, reference-only and non-editable drafts stay disabl
   }
 });
 
-test('slash commands and overlong drafts are rejected before calling the model', async () => {
+test('slash drafts enter analysis and rewrite only on request and restore without sending', async () => {
+  for (const draft of ['/', '/tmp/notes', '/help', '  /help']) {
+    const c = composer(draft);
+    assert.equal(c.get('btn').props.disabled, false);
+    await tick();
+    assert.equal(c.calls.length, 0);
+    await c.answer();
+    assert.deepEqual(c.calls.map(call => call.body.draft), [draft, draft]);
+    assert.equal(c.input.draft, '生成网页');
+    c.get('link').props.onClick();
+    assert.equal(c.input.draft, draft);
+    assert.deepEqual(c.sends, []);
+  }
+});
+
+test('overlong drafts are rejected before calling the model', async () => {
   const cases = [
-    { draft: '  /help', message: 'Slash commands are not changed. Remove the command prefix first.' },
+    { draft: '/' + '字'.repeat(8000), message: 'The draft is too long (8000 characters max). Split it and try again.' },
     { draft: '😀'.repeat(8001), message: 'The draft is too long (8000 characters max). Split it and try again.' },
   ];
   for (const { draft, message } of cases) {

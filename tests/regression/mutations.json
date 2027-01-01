@@ -37,7 +37,7 @@
     "before": "if (charLength(draft) > MAX_DRAFT_CHARS) return failure('TOO_LONG');",
     "after": "if (charLength(draft) >= MAX_DRAFT_CHARS) return failure('TOO_LONG');",
     "test": "tests/host.test.mjs",
-    "name": "draft limits count Unicode characters and only a leading slash marks a command"
+    "name": "draft limits count Unicode characters and preserve embedded slashes"
   },
   {
     "id": "other-500-boundary",

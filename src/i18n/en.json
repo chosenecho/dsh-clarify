@@ -32,7 +32,6 @@
   "err_EMPTY": "Write something first.",
   "err_TOO_LONG": "The draft is too long (8000 characters max). Split it and try again.",
   "err_TOO_LONG_OUTPUT": "The result grew far beyond the draft and answers, so it was discarded. Your draft is untouched.",
-  "err_COMMAND": "Slash commands are not changed. Remove the command prefix first.",
   "err_BAD_BODY": "The request was malformed. Your draft is untouched.",
   "err_BAD_REQUEST": "The request is missing something. Your draft is untouched.",
   "err_NO_ANSWER": "Answer at least one question, or cancel.",

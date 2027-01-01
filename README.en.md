@@ -30,7 +30,7 @@ Questions and wording vary with your draft, recent conversation and model.
 
 [Ask AI to install this plugin (中文)](https://github.com/ChosenEcho/try-together/blob/main/document/install-ai.md)
 
-Clarify Together `2.2.2` supports only the DSH `0.4.0-rc.2` web conversation interface.
+Clarify Together `2.2.3` supports only the DSH `0.4.0-rc.2` web conversation interface.
 
 Use Clarify on the right side of the composer in Agent Mode (`ptc`) or in traditional mode (`standard`). Review the revised draft and send it when you are ready.
 
@@ -42,7 +42,7 @@ After upgrading, draft rewrites default to the conversation model. To use the sh
 
 ## How to use it
 
-- **Before you start**, finish dictating. Editable request text is limited to 8,000 characters. Commands starting with `/` are excluded.
+- **Before you start**, finish dictating. Editable request text is limited to 8,000 characters. Clicking Clarify also shares editable text starting with `/`, including paths and commands, with the model. The plugin never runs commands or sends messages automatically.
 - **Answer up to four questions** with two to four options each. Nothing is preselected. On single-choice questions, typing in **Other** replaces your selection. On **Select all that apply** questions, combine several options with your own text. Custom text is limited to 500 characters per question.
 - **Skip or revise** with **Next** or **Previous**. Answer at least one question to update the draft. If generation fails, retry with your answers intact.
 - **Cancel** with × or `Esc`. Editing the draft stops the round so a pending result cannot overwrite your changes.

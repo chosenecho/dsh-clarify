@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.2.3](https://github.com/ChosenEcho/dsh-clarify/compare/v2.2.2...v2.2.3) - 2027-01-01
+
+- 主模型按需决定是否提问及题数。主动澄清也会将以 `/` 开头的可编辑文字交给模型，不执行命令或自动发送消息。
+- The main model decides whether and how many questions to ask. Clarify now includes editable text beginning with `/` without running commands or sending messages automatically.
+
 ## [2.2.2](https://github.com/ChosenEcho/dsh-clarify/compare/v2.2.1...v2.2.2) - 2027-01-01 · 一起说清 / Clarify Together
 
 - 本版仅支持 DSH `0.4.0-rc.2`。开发期间曾针对 `0.4.1-alpha.1` 核对会话模式，保留模式隔离测试。
